@@ -726,7 +726,7 @@ Synthesis's security posture is built on the principle that workspace content st
 - The Lucene index is written to `<workspace>/.synthesis/index/`
 - The SQLite database is written to `~/.synthesis/synthesis.db`
 - No file content is transmitted over the network
-- The MCP and LSP servers communicate only over stdio (no network sockets)
+- The MCP and LSP servers communicate over stdio by default. The MCP server's optional HTTP transport (`--http-port`, unauthenticated) binds to loopback only unless `--http-host` says otherwise, and refuses non-loopback `Origin` and `Host` headers (1.49.1)
 
 This local-first design means an attacker who cannot access the user's filesystem cannot access indexed workspace content. There is no server-side component to compromise.
 
@@ -801,7 +801,7 @@ This local-first design means an attacker who cannot access the user's filesyste
 - A compromised AI agent (via prompt injection in workspace content) could issue search or relate queries
 
 **Current mitigations:**
-- MCP operates only over stdio — no network socket exposure
+- MCP uses stdio by default; the optional HTTP transport is loopback-only by default and unauthenticated (see the MCP guide, *HTTP transport security*)
 - The AI agent (e.g., Claude Code) must be explicitly configured to use this MCP server
 - Workspace path resolution applies `toAbsolutePath().normalize()`
 

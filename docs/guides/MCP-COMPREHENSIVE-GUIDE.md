@@ -63,10 +63,14 @@ mvn clean package -DskipTests
 **Option C: Docker**
 
 ```bash
-docker run -v /path/to/project:/workspace \
+docker run -v /path/to/project:/workspace -p 127.0.0.1:8765:8765 \
   exoreaction/synthesis:latest \
-  synthesis-mcp-server --workspace /workspace --http-port 8765
+  synthesis-mcp-server --workspace /workspace --http-port 8765 --http-host 0.0.0.0
 ```
+
+Inside a container the server must bind `0.0.0.0` to be reachable through the published
+port; publish it on `127.0.0.1` only, as above. The HTTP transport has no authentication
+(see *HTTP transport security* below).
 
 ### Initial Workspace Setup
 
@@ -813,10 +817,26 @@ Options:
   --workspaces <p1,p2,...>   Multiple workspace paths (comma-separated)
   --name <name>              Display name for this MCP server
   --http-port <port>         Enable HTTP transport on the given port
+  --http-host <address>      Address the HTTP transport binds to (default: 127.0.0.1)
   --log-level <level>        Logging level: FINE, INFO, WARNING, SEVERE
   --version, -v              Print version and exit
   --help, -h                 Print this help and exit
 ```
+
+### HTTP transport security
+
+The HTTP transport (`--http-port`) has **no authentication**. Since 1.49.1 it:
+
+- binds to loopback only by default (`127.0.0.1`, plus `::1` when available). Binding
+  anything else needs an explicit `--http-host` and logs a warning. Never bind `0.0.0.0`
+  or a LAN address on a network you do not fully trust;
+- refuses (403) any request whose `Origin` header is not a loopback origin, so a web page
+  you visit cannot call the tools;
+- while bound to loopback, refuses (403) any request whose `Host` header is not
+  `localhost`, `127.0.0.1` or `[::1]` (DNS-rebinding protection);
+- never sends `Access-Control-Allow-Origin: *`.
+
+Any local process can still reach it, including a page served by another local dev server.
 
 ---
 

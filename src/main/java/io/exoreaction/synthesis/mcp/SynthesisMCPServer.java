@@ -108,6 +108,8 @@ public class SynthesisMCPServer {
         String logLevel = "WARNING";
         String displayName = null;
         int httpPort = 0;
+        String httpHost = McpHttpServer.DEFAULT_HOST;
+        boolean httpHostGiven = false;
 
         // Parse simple command-line flags
         for (int i = 0; i < args.length; i++) {
@@ -145,6 +147,15 @@ public class SynthesisMCPServer {
                             System.err.println("Invalid --http-port value: " + args[i]);
                             System.exit(1);
                         }
+                    }
+                }
+                case "--http-host" -> {
+                    if (i + 1 < args.length) {
+                        httpHost = args[++i];
+                        httpHostGiven = true;
+                    } else {
+                        System.err.println("--http-host needs an address");
+                        System.exit(1);
                     }
                 }
                 case "--version", "-v" -> {
@@ -187,12 +198,16 @@ public class SynthesisMCPServer {
             server.log.info("Shutting down MCP server");
         }));
 
+        if (httpHostGiven && httpPort <= 0) {
+            server.log.warning("--http-host is ignored without --http-port");
+        }
+
         if (httpPort > 0) {
             // HTTP mode: start embedded server and block the main thread
             try {
-                new McpHttpServer(httpPort, server, server.log).start();
+                new McpHttpServer(httpHost, httpPort, server, server.log).start();
             } catch (java.io.IOException e) {
-                server.log.severe("Failed to start HTTP server on port " + httpPort + ": " + e.getMessage());
+                server.log.severe("Failed to start HTTP server on " + httpHost + ":" + httpPort + ": " + e.getMessage());
                 System.exit(1);
             }
             // Block until the process is killed; the HTTP server runs on virtual threads
@@ -2229,6 +2244,9 @@ public class SynthesisMCPServer {
         System.err.println("  --workspaces <p1,p2,...>    Multiple workspace paths (comma-separated)");
         System.err.println("  --name <name>              Display name for this MCP server");
         System.err.println("  --http-port <port>         Enable HTTP transport on the given port (in addition to stdio)");
+        System.err.println("  --http-host <address>      Address the HTTP transport binds to (default: 127.0.0.1).");
+        System.err.println("                             The HTTP tools have no authentication: do not bind to");
+        System.err.println("                             0.0.0.0 or a LAN address on an untrusted network");
         System.err.println("  --log-level <level>        Logging level: FINE, INFO, WARNING, SEVERE");
         System.err.println("  --version, -v              Print version and exit");
         System.err.println("  --help, -h                 Print this help and exit");
