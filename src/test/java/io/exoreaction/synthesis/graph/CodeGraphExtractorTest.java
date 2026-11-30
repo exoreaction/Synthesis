@@ -1075,6 +1075,19 @@ class CodeGraphExtractorTest {
     }
 
     @Test
+    void isSourceFile_and_extractorFor_agree_on_upper_case_extensions() {
+        // #507: the gate and the dispatch must agree, or a file is admitted to the changed set
+        // and then dropped with no extractor.
+        CodeGraphExtractor x = new CodeGraphExtractor();
+        for (String name : List.of("Foo.JAVA", "Bar.Kt", "baz.TS", "w.TSX")) {
+            assertTrue(CodeGraphExtractor.isSourceFile("src/" + name), name);
+            assertNotNull(x.extractorFor(Path.of("src", name)), name);
+        }
+        assertEquals("Java", x.extractorFor(Path.of("Foo.JAVA")).displayName());
+        assertNull(x.extractorFor(Path.of("README.MD")));
+    }
+
+    @Test
     void isBuildArtifact_detects_common_build_dirs() {
         Path root = Path.of("/workspace");
         assertTrue(CodeGraphExtractor.isBuildArtifact(root, Path.of("/workspace/target/classes/Foo.java")));

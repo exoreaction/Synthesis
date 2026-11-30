@@ -28,6 +28,9 @@ import java.util.stream.Stream;
  */
 public class KotlinLanguageExtractor implements LanguageExtractor {
 
+    /** The extension this extractor claims; all matching goes through it (#507). */
+    static final Ext KOTLIN = new Ext(".kt");
+
     /**
      * Kotlin import. Unlike Java, the trailing {@code ;} is optional and imports may carry
      * an {@code as} alias ({@code import com.foo.Bar as Baz} -- alias is ignored, only the
@@ -79,7 +82,7 @@ public class KotlinLanguageExtractor implements LanguageExtractor {
 
     @Override
     public Set<Ext> extensions() {
-        return Set.of(new Ext(".kt"));
+        return Set.of(KOTLIN);
     }
 
     @Override
@@ -99,7 +102,7 @@ public class KotlinLanguageExtractor implements LanguageExtractor {
         try (Stream<Path> walk = Files.walk(root)) {
             Stream<Path> filtered = walk
                     .filter(Files::isRegularFile)
-                    .filter(p -> p.toString().endsWith(".kt"))
+                    .filter(p -> KOTLIN.matches(p.toString()))
                     .filter(p -> !p.toString().contains("/."))
                     .filter(p -> !CodeGraphExtractor.isBuildArtifact(root, p));
             if (!excl.includeArchives()) {
@@ -222,7 +225,7 @@ public class KotlinLanguageExtractor implements LanguageExtractor {
      */
     String extractKotlinFileClassName(Path ktFile) {
         String name = ktFile.getFileName().toString();
-        return name.endsWith(".kt") ? name.substring(0, name.length() - 3) : name;
+        return KOTLIN.stripFrom(name);
     }
 
     /**
