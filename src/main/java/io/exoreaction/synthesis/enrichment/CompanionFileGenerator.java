@@ -497,7 +497,7 @@ public class CompanionFileGenerator {
      * @return structured AI-generated description, or null if vision analysis fails
      */
     protected String generateVisionDescription(FileMetadata metadata) {
-        if (aiClient == null) return null;
+        if (aiClient == null || !aiClient.supportsVision()) return null;
 
         String ext = metadata.extension().toLowerCase();
         if (!ClaudeClient.isVisionSupported(ext)) return null;

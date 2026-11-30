@@ -109,7 +109,7 @@ public class ExplainCommand implements Callable<Integer> {
             Optional<AiClient> clientOpt = AiClient.create(config.getAi());
             if (clientOpt.isEmpty()) {
                 AnsiOutput.printError("AI not configured. Set "
-                        + AiProvider.forConfig(config.getAi()).apiKeyName() + " to enable explain.");
+                        + AiProvider.forConfig(config.getAi()).credentialHint() + " to enable explain.");
                 return 1;
             }
 

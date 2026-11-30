@@ -262,7 +262,8 @@ public class ScanCommand implements Callable<Integer> {
             }
 
             // Phase 3: AI vision analysis for images (default enabled, --no-vision to disable)
-            if (!noVision && config.getAi().isEnabled() && config.getAi().getVision().isEnabled()) {
+            if (!noVision && config.getAi().isEnabled() && config.getAi().getVision().isEnabled()
+                    && AiProvider.forConfig(config.getAi()).supportsVision()) {
                 analyzeImagesWithVision(config, scanResult);
             }
 
@@ -386,7 +387,7 @@ public class ScanCommand implements Callable<Integer> {
         Optional<AiClient> clientOpt = AiClient.create(config.getAi());
         if (clientOpt.isEmpty()) {
             AnsiOutput.printWarning("AI not configured. Set "
-                    + AiProvider.forConfig(config.getAi()).apiKeyName() + " to enable vision.");
+                    + AiProvider.forConfig(config.getAi()).credentialHint() + " to enable vision.");
             return;
         }
 
@@ -428,7 +429,7 @@ public class ScanCommand implements Callable<Integer> {
         Optional<AiClient> clientOpt = AiClient.create(config.getAi());
         if (clientOpt.isEmpty()) {
             AnsiOutput.printWarning("AI not configured. Set ai.enabled=true and "
-                    + AiProvider.forConfig(config.getAi()).apiKeyName() + " to use --with-readme.");
+                    + AiProvider.forConfig(config.getAi()).credentialHint() + " to use --with-readme.");
             return;
         }
 

@@ -192,7 +192,7 @@ public class BootstrapContextCommand implements Callable<Integer> {
         ).collect(Collectors.joining(", ")));
         sb.append("],\n");
         sb.append("  \"suggested_tools\": [\"search\", \"relate\"");
-        if (AiProvider.anyKeyAvailable()) sb.append(", \"ask\"");
+        if (AiProvider.anyAvailable(workspaceRoot)) sb.append(", \"ask\"");
         sb.append("]\n");
         sb.append("}");
         System.out.println(sb);

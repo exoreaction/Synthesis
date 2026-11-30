@@ -97,7 +97,7 @@ public class PresentationExtractor {
                 String description = "";
                 List<String> keywords = new ArrayList<>();
 
-                if (client != null) {
+                if (client != null && client.supportsVision()) {
                     try {
                         String response = client.generateFromImage(
                                 slidePath, PromptTemplates.SLIDE_DESCRIPTION, 512);

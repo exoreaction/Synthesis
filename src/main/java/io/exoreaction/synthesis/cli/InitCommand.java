@@ -436,7 +436,7 @@ public class InitCommand implements Callable<Integer> {
         }
 
         // Credentials nudge — show before "what you can do" if no API key configured
-        boolean hasApiKey = CredentialStore.hasAny() || AiProvider.anyKeyAvailable();
+        boolean hasApiKey = CredentialStore.hasAny() || AiProvider.anyAvailable(config.getAi());
         if (!hasApiKey) {
             System.out.println();
             System.out.println("  " + AnsiOutput.bold("Enable AI features (recommended):"));
