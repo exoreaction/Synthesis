@@ -125,7 +125,7 @@ public class ClaudeClient implements AiClient {
      *
      * @param prompt      the prompt to send
      * @param maxTokens   maximum tokens in the response
-     * @param temperature sampling temperature (0.0 for deterministic)
+     * @param temperature ignored by Claude: API version 2026-10-21 does not accept sampling parameters
      * @return result with content and truncation flag
      * @see <a href="https://github.com/exoreaction/Synthesis/issues/44">#44</a>
      */
@@ -134,7 +134,8 @@ public class ClaudeClient implements AiClient {
         MessageCreateParams params = MessageCreateParams.builder()
                 .model(model)
                 .maxTokens((long) maxTokens)
-                .temperature(temperature)
+                // temperature is not sent: API version 2026-10-21 (anthropic-java 3.x) rejects
+                // temperature, top_p and top_k on every model, so the request uses default sampling.
                 .addUserMessage(prompt)
                 .build();
 
@@ -223,7 +224,7 @@ public class ClaudeClient implements AiClient {
         MessageCreateParams params = MessageCreateParams.builder()
                 .model(model)
                 .maxTokens((long) maxTokens)
-                .addUserMessageOfBlockParams(List.of(imageContent, textContent))
+                .addUserMessageOfContentBlockParams(List.of(imageContent, textContent))
                 .build();
 
         Message message = client.messages().create(params);
