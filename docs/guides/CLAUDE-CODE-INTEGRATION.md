@@ -339,7 +339,7 @@ synthesis scan       # Full rebuild
 
 - **Version:** 1.18.0
 - **Protocol:** MCP v2024-11-05 over JSON-RPC 2.0
-- **Transports:** stdio (JSON lines) and HTTP (`--http-port`)
+- **Transports:** stdio (JSON lines) and HTTP (`--http-port`; loopback-only by default and unauthenticated, see the MCP guide, *HTTP transport security*)
 - **Health endpoint (HTTP):** `GET /health` returns `{"status":"ok"}`
 - **Index:** Apache Lucene (same index as CLI)
 - **Java:** 21+ required
