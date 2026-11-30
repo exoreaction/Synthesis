@@ -293,9 +293,17 @@ public class StatusCommand implements Callable<Integer> {
             System.out.println();
             if (config.getAi().isEnabled()) {
                 System.out.printf("  %-20s %s%n", "AI features:", AnsiOutput.success("Enabled"));
-                System.out.printf("  %-20s %s%n", "Model:", config.getAi().getModel());
+                AiProvider provider = AiProvider.forConfig(config.getAi());
+                if (provider == AiProvider.CLI) {
+                    System.out.printf("  %-20s %s%n", "Command:", String.join(" ", config.getAi().getCommand()));
+                } else {
+                    System.out.printf("  %-20s %s%n", "Model:", config.getAi().getModel());
+                }
                 // Vision status
-                if (config.getAi().getVision().isEnabled()) {
+                if (!provider.supportsVision()) {
+                    System.out.printf("  %-20s %s%n", "Vision analysis:",
+                            AnsiOutput.dim("Not supported by provider " + provider.id()));
+                } else if (config.getAi().getVision().isEnabled()) {
                     System.out.printf("  %-20s %s%n", "Vision analysis:",
                             AnsiOutput.success("Enabled (default)"));
                     System.out.println("    Use --no-vision to disable during scan.");
@@ -310,7 +318,7 @@ public class StatusCommand implements Callable<Integer> {
             } else {
                 System.out.printf("  %-20s %s%n", "AI features:", AnsiOutput.dim("Disabled"));
                 System.out.println("  Set ai.enabled=true and "
-                        + AiProvider.forConfig(config.getAi()).apiKeyName() + " to enable.");
+                        + AiProvider.forConfig(config.getAi()).credentialHint() + " to enable.");
             }
 
             // Pilot status

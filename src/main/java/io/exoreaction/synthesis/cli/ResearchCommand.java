@@ -161,7 +161,7 @@ public class ResearchCommand implements Callable<Integer> {
 
             if (clientOpt.isEmpty() && !estimate) {
                 AnsiOutput.printError("AI not configured. Set ai.enabled=true and "
-                        + AiProvider.forConfig(config.getAi()).apiKeyName() + ".");
+                        + AiProvider.forConfig(config.getAi()).credentialHint() + ".");
                 AnsiOutput.printInfo("Use --estimate to preview cost without an AI key.");
                 return 1;
             }

@@ -1,8 +1,10 @@
 package io.exoreaction.synthesis.ai;
 
+import io.exoreaction.synthesis.config.ConfigLoader;
 import io.exoreaction.synthesis.config.CredentialStore;
 import io.exoreaction.synthesis.config.SynthesisConfig;
 
+import java.nio.file.Path;
 import java.util.Arrays;
 import java.util.Optional;
 import java.util.function.UnaryOperator;
@@ -13,7 +15,8 @@ import java.util.function.UnaryOperator;
  * <p>{@code anthropic} uses the Anthropic SDK ({@link ClaudeClient}); {@code openai} and
  * {@code deepseek} speak the OpenAI Chat Completions protocol ({@link OpenAiClient}).
  * The {@code endpoint} config field can point the {@code openai} provider at any
- * OpenAI-compatible server.
+ * OpenAI-compatible server. {@code cli} runs a local CLI ({@link CliAiClient}) and needs
+ * no API key.
  */
 public enum AiProvider {
 
@@ -22,7 +25,8 @@ public enum AiProvider {
     OPENAI("openai", "https://api.openai.com/v1",
             "gpt-5", "gpt-5-mini", "OPENAI_API_KEY"),
     DEEPSEEK("deepseek", "https://api.deepseek.com",
-            "deepseek-v4-flash", "deepseek-v4-flash", "DEEPSEEK_API_KEY");
+            "deepseek-v4-flash", "deepseek-v4-flash", "DEEPSEEK_API_KEY"),
+    CLI("cli", null, null, null, null);
 
     private final String id;
     private final String defaultEndpoint;
@@ -62,6 +66,43 @@ public enum AiProvider {
         return Arrays.stream(values()).anyMatch(provider -> provider.resolveApiKey().isPresent());
     }
 
+    /**
+     * True when AI generation can be served: any provider's API key resolves, or the
+     * configured provider is otherwise available (a resolvable command for {@code cli}).
+     *
+     * @param config the AI configuration, or null to check API keys only
+     */
+    public static boolean anyAvailable(SynthesisConfig.AiConfig config) {
+        return anyKeyAvailable() || (config != null && forConfig(config).isAvailable(config));
+    }
+
+    /**
+     * Workspace variant of {@link #anyAvailable(SynthesisConfig.AiConfig)}: loads the workspace
+     * config and falls back to an API-key-only check when it cannot be loaded.
+     */
+    public static boolean anyAvailable(Path workspaceRoot) {
+        try {
+            return anyAvailable(ConfigLoader.load(workspaceRoot).getAi());
+        } catch (Exception e) {
+            return anyKeyAvailable();
+        }
+    }
+
+    /**
+     * True when this provider can serve requests for the given config: its API key resolves,
+     * or for {@code cli}, {@code ai.command} resolves to an executable.
+     */
+    public boolean isAvailable(SynthesisConfig.AiConfig config) {
+        return this == CLI
+                ? CliAiClient.isCommandAvailable(config.getCommand())
+                : resolveApiKey().isPresent();
+    }
+
+    /** True when the provider supports image input ({@code cli} is text-only). */
+    public boolean supportsVision() {
+        return this != CLI;
+    }
+
     public String id() { return id; }
 
     public String defaultEndpoint() { return defaultEndpoint; }
@@ -72,8 +113,13 @@ public enum AiProvider {
     /** Cheap/fast model for lightweight tasks (replaces hardcoded haiku names). */
     public String fastModel() { return fastModel; }
 
-    /** Environment variable / credential store key holding this provider's API key. */
+    /** Environment variable / credential store key holding this provider's API key (null for {@code cli}). */
     public String apiKeyName() { return apiKeyName; }
+
+    /** What the user must set to enable this provider, for "AI not configured" hints. */
+    public String credentialHint() {
+        return this == CLI ? "ai.command (an AI CLI on PATH, e.g. claude -p)" : apiKeyName;
+    }
 
     /**
      * Maps a configured model name onto this provider. Claude model names configured
@@ -83,7 +129,7 @@ public enum AiProvider {
      */
     public String resolveModel(String configured) {
         Optional<String> requested = Optional.ofNullable(configured).filter(m -> !m.isBlank());
-        if (this == ANTHROPIC) {
+        if (this == ANTHROPIC || this == CLI) {
             return requested.orElse(defaultModel);
         }
         return requested
@@ -101,6 +147,9 @@ public enum AiProvider {
     }
 
     Optional<String> resolveApiKey(UnaryOperator<String> env) {
+        if (apiKeyName == null) {
+            return Optional.empty();
+        }
         return Optional.ofNullable(env.apply(apiKeyName))
                 .filter(key -> !key.isBlank())
                 .or(() -> CredentialStore.retrieve(apiKeyName));

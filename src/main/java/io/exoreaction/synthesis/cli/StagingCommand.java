@@ -785,7 +785,7 @@ public class StagingCommand implements Callable<Integer> {
 
             if (enrichable.isEmpty()) return;
 
-            EnrichmentLevel level = EnrichmentLevel.maxAvailable();
+            EnrichmentLevel level = EnrichmentLevel.maxAvailable(config.getAi());
             AiClient aiClient = null;
             if (level.hasAI()) {
                 Optional<AiClient> opt = AiClient.create(config.getAi());

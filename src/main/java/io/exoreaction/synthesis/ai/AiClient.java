@@ -9,8 +9,9 @@ import java.util.Optional;
 /**
  * Provider-independent contract for Synthesis AI generation.
  *
- * <p>Implementations: {@link ClaudeClient} (Anthropic SDK) and {@link OpenAiClient}
- * (OpenAI-compatible Chat Completions — OpenAI, DeepSeek, or any compatible server).
+ * <p>Implementations: {@link ClaudeClient} (Anthropic SDK), {@link OpenAiClient}
+ * (OpenAI-compatible Chat Completions — OpenAI, DeepSeek, or any compatible server) and
+ * {@link CliAiClient} (a local CLI such as {@code claude -p} or {@code pi -p}).
  * The provider is selected via {@code ai.provider} in the workspace config.
  *
  * <p>Usage:
@@ -50,11 +51,17 @@ public interface AiClient {
     /** Returns the model being used. */
     String getModel();
 
+    /** True when {@link #generateFromImage} is supported by this client. */
+    default boolean supportsVision() {
+        return true;
+    }
+
     /**
-     * Creates a client for the configured provider if AI is enabled and an API key
-     * is available.
+     * Creates a client for the configured provider if AI is enabled and the provider is
+     * available (API key, or a resolvable command for {@code cli}).
      *
-     * @return the client, or empty if AI is disabled or the provider's API key is missing
+     * @return the client, or empty if AI is disabled or the provider's API key (or, for
+     *         {@code cli}, its command) is missing
      */
     static Optional<AiClient> create(SynthesisConfig.AiConfig config) {
         if (!config.isEnabled()) {
@@ -63,6 +70,7 @@ public interface AiClient {
         return switch (AiProvider.fromId(config.getProvider())) {
             case ANTHROPIC -> ClaudeClient.create(config).map(AiClient.class::cast);
             case OPENAI, DEEPSEEK -> OpenAiClient.create(config);
+            case CLI -> CliAiClient.create(config);
         };
     }
 
@@ -71,11 +79,12 @@ public interface AiClient {
      *
      * <p>Provider-aware replacement for {@code ClaudeClient.createIfApiKeyAvailable(model)}:
      * the requested model is mapped through {@link AiProvider#resolveModel(String)} so a
-     * Claude model name never reaches an OpenAI-compatible endpoint.
+     * Claude model name never reaches an OpenAI-compatible endpoint. For {@code cli} the model
+     * is ignored; the configured command decides.
      *
      * @param config the AI configuration (supplies provider + endpoint)
      * @param model  the requested model, mapped onto the configured provider
-     * @return the client, or empty if no API key is available
+     * @return the client, or empty if no API key (or, for {@code cli}, no command) is available
      */
     static Optional<AiClient> createIfApiKeyAvailable(SynthesisConfig.AiConfig config, String model) {
         AiProvider provider = AiProvider.fromId(config.getProvider());
@@ -83,6 +92,7 @@ public interface AiClient {
         return switch (provider) {
             case ANTHROPIC -> ClaudeClient.createIfApiKeyAvailable(effectiveModel).map(AiClient.class::cast);
             case OPENAI, DEEPSEEK -> OpenAiClient.createIfApiKeyAvailable(config, effectiveModel);
+            case CLI -> CliAiClient.createIfAvailable(config);
         };
     }
 

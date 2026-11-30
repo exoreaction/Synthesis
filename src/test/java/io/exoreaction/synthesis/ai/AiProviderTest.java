@@ -1,6 +1,9 @@
 package io.exoreaction.synthesis.ai;
 
+import io.exoreaction.synthesis.config.SynthesisConfig;
 import org.junit.jupiter.api.Test;
+
+import java.util.List;
 
 import static org.junit.jupiter.api.Assertions.*;
 
@@ -13,6 +16,38 @@ class AiProviderTest {
         assertEquals(AiProvider.DEEPSEEK, AiProvider.fromId("deepseek"));
         assertEquals(AiProvider.DEEPSEEK, AiProvider.fromId("DeepSeek"));
         assertEquals(AiProvider.DEEPSEEK, AiProvider.fromId("  deepseek  "));
+        assertEquals(AiProvider.CLI, AiProvider.fromId("cli"));
+        assertEquals(AiProvider.CLI, AiProvider.fromId("CLI"));
+    }
+
+    @Test
+    void cliNeedsNoApiKeyAndIsTextOnly() {
+        assertNull(AiProvider.CLI.apiKeyName());
+        assertTrue(AiProvider.CLI.resolveApiKey(name -> "should-not-be-used").isEmpty());
+        assertFalse(AiProvider.CLI.supportsVision());
+        assertTrue(AiProvider.ANTHROPIC.supportsVision());
+        assertTrue(AiProvider.CLI.credentialHint().contains("ai.command"));
+        assertEquals("DEEPSEEK_API_KEY", AiProvider.DEEPSEEK.credentialHint());
+    }
+
+    @Test
+    void cliAvailabilityFollowsCommandResolution() {
+        SynthesisConfig.AiConfig config = new SynthesisConfig.AiConfig();
+        config.setProvider("cli");
+        config.setCommand(List.of("sh", "-c", "cat"));
+        assertTrue(AiProvider.CLI.isAvailable(config));
+        assertTrue(AiProvider.anyAvailable(config));
+
+        config.setCommand(List.of("definitely-not-a-command-xyz"));
+        assertFalse(AiProvider.CLI.isAvailable(config));
+        assertEquals(AiProvider.anyKeyAvailable(), AiProvider.anyAvailable(config));
+        assertEquals(AiProvider.anyKeyAvailable(), AiProvider.anyAvailable((SynthesisConfig.AiConfig) null));
+    }
+
+    @Test
+    void cliResolveModelKeepsConfiguredValue() {
+        assertEquals("haiku", AiProvider.CLI.resolveModel("haiku"));
+        assertNull(AiProvider.CLI.resolveModel(null));
     }
 
     @Test

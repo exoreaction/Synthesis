@@ -3,6 +3,7 @@ package io.exoreaction.synthesis.ai;
 import io.exoreaction.synthesis.config.SynthesisConfig;
 import org.junit.jupiter.api.Test;
 
+import java.util.List;
 import java.util.Optional;
 
 import static org.junit.jupiter.api.Assertions.*;
@@ -28,6 +29,28 @@ class AiClientFactoryTest {
         assertTrue(AiClient.create(aiConfig("anthropic", false)).isEmpty());
         assertTrue(AiClient.create(aiConfig("openai", false)).isEmpty());
         assertTrue(AiClient.create(aiConfig("deepseek", false)).isEmpty());
+        assertTrue(AiClient.create(aiConfig("cli", false)).isEmpty());
+    }
+
+    @Test
+    void cliProviderDispatchesToCliAiClientWithoutApiKey() {
+        SynthesisConfig.AiConfig config = aiConfig("cli", true);
+        config.setCommand(List.of("cat"));
+
+        assertInstanceOf(CliAiClient.class, AiClient.create(config).orElseThrow());
+        config.setEnabled(false);
+        assertInstanceOf(CliAiClient.class,
+                AiClient.createIfApiKeyAvailable(config, "claude-haiku-4-5-20251001").orElseThrow());
+        assertInstanceOf(CliAiClient.class, AiClient.createFast(config).orElseThrow());
+    }
+
+    @Test
+    void cliProviderWithUnresolvableCommandYieldsEmpty() {
+        SynthesisConfig.AiConfig config = aiConfig("cli", true);
+        config.setCommand(List.of("definitely-not-a-command-xyz"));
+
+        assertTrue(AiClient.create(config).isEmpty());
+        assertTrue(AiClient.createFast(config).isEmpty());
     }
 
     @Test

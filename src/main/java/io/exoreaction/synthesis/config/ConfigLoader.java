@@ -171,8 +171,12 @@ public final class ConfigLoader {
                 ai:
                   # Set to true and provide the provider's API key to enable AI features
                   enabled: false
-                  # Provider: anthropic (default), openai, or deepseek (OpenAI-compatible)
+                  # Provider: anthropic (default), openai, deepseek (OpenAI-compatible), or cli
                   # API keys: ANTHROPIC_API_KEY / OPENAI_API_KEY / DEEPSEEK_API_KEY
+                  # cli uses a local AI CLI subscription instead of a key (prompt via stdin):
+                  #   command: ["claude", "-p", "--model", "haiku"]
+                  #   timeoutSeconds: 300
+                  #   workingDirectory: /path  # default: empty temp dir (no project CLAUDE.md)
                   provider: "anthropic"
                   # endpoint: override for any OpenAI-compatible server (optional)
                   model: "claude-sonnet-4-5-20250929"

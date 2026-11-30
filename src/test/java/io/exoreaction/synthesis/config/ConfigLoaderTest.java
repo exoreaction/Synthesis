@@ -90,6 +90,31 @@ class ConfigLoaderTest {
     }
 
     @Test
+    void aiCliProviderCommandAndTimeoutRoundTrip() throws IOException {
+        Files.writeString(tempDir.resolve("synthesis-config.yaml"), """
+                ai:
+                  enabled: true
+                  provider: cli
+                  command: ["claude", "-p", "--model", "haiku"]
+                  timeoutSeconds: 120
+                """);
+
+        SynthesisConfig config = ConfigLoader.load(tempDir);
+
+        assertEquals("cli", config.getAi().getProvider());
+        assertEquals(java.util.List.of("claude", "-p", "--model", "haiku"), config.getAi().getCommand());
+        assertEquals(120, config.getAi().getTimeoutSeconds());
+    }
+
+    @Test
+    void aiCliDefaultsWhenCommandAbsent() throws IOException {
+        SynthesisConfig config = ConfigLoader.load(tempDir);
+
+        assertTrue(config.getAi().getCommand().isEmpty());
+        assertEquals(300, config.getAi().getTimeoutSeconds());
+    }
+
+    @Test
     void aiConfigWithoutProviderDefaultsToAnthropic() throws IOException {
         Files.writeString(tempDir.resolve("synthesis-config.yaml"), """
                 ai:

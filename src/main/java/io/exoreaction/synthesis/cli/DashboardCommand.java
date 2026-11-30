@@ -1704,14 +1704,14 @@ public class DashboardCommand implements Callable<Integer> {
      */
     private Optional<AiClient> createAiClient() {
         SynthesisConfig.AiConfig aiConfig = resolveAiConfig();
-        if (AiProvider.fromId(aiConfig.getProvider()).resolveApiKey().isEmpty()) {
+        if (!AiProvider.forConfig(aiConfig).isAvailable(aiConfig)) {
             return Optional.empty();
         }
         return AiClient.create(aiConfig);
     }
 
     private String configuredApiKeyName() {
-        return AiProvider.forConfig(resolveAiConfig()).apiKeyName();
+        return AiProvider.forConfig(resolveAiConfig()).credentialHint();
     }
 
     private SynthesisConfig.AiConfig resolveAiConfig() {

@@ -135,9 +135,11 @@ public class AskCommand implements Callable<Integer> {
             SynthesisConfig config = ConfigLoader.load(workspaceRoot);
             Optional<AiClient> clientOpt = AiClient.create(config.getAi());
             if (clientOpt.isEmpty()) {
-                String keyName = AiProvider.forConfig(config.getAi()).apiKeyName();
+                String keyName = AiProvider.forConfig(config.getAi()).credentialHint();
                 AnsiOutput.printError("AI is not configured. Set ai.enabled=true in config and provide " + keyName + ".");
-                AnsiOutput.printInfo("Edit .synthesis/config.yaml or set environment variable " + keyName + ".");
+                AnsiOutput.printInfo(AiProvider.forConfig(config.getAi()) == AiProvider.CLI
+                        ? "Edit the ai block in .synthesis/config.yaml."
+                        : "Edit .synthesis/config.yaml or set environment variable " + keyName + ".");
                 return 1;
             }
 
@@ -421,9 +423,11 @@ public class AskCommand implements Callable<Integer> {
             SynthesisConfig config = ConfigLoader.load(workspaceRoot);
             Optional<AiClient> clientOpt = AiClient.create(config.getAi());
             if (clientOpt.isEmpty()) {
-                String keyName = AiProvider.forConfig(config.getAi()).apiKeyName();
+                String keyName = AiProvider.forConfig(config.getAi()).credentialHint();
                 AnsiOutput.printError("AI is not configured. Set ai.enabled=true in config and provide " + keyName + ".");
-                AnsiOutput.printInfo("Edit .synthesis/config.yaml or set environment variable " + keyName + ".");
+                AnsiOutput.printInfo(AiProvider.forConfig(config.getAi()) == AiProvider.CLI
+                        ? "Edit the ai block in .synthesis/config.yaml."
+                        : "Edit .synthesis/config.yaml or set environment variable " + keyName + ".");
                 return 1;
             }
 
