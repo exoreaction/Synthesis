@@ -320,10 +320,19 @@ public class CrossFormatLinker {
      * cannot drift apart -- a rule enforced in one direction only is what let a test fixture
      * explain production code.
      *
-     * <p>Matched as a path segment, so {@code src/testing/} -- production code whose directory
-     * name merely starts with "test" -- is not excluded.
+     * <p>The one definition in the graph package (#508): {@code TestCoverageAnalyzer} uses it
+     * too, so a path is a test file to every feature or to none. A path is a test path when one
+     * of its directory segments is exactly {@code test}, which covers {@code src/test/},
+     * a bare top-level {@code test/} and {@code module/test/} alike, and rejects
+     * {@code src/testing/} and {@code contest/}. A {@code test} directory under production
+     * resources ({@code src/main/resources/test/}) is excluded as well: a missing link is less
+     * misleading than a fixture presented as a production reference.
      */
     public static boolean isTestPath(String relativePath) {
-        return relativePath.contains("src/test/");
+        String[] segments = relativePath.replace('\\', '/').split("/");
+        for (int i = 0; i < segments.length - 1; i++) { // the last segment is the file name
+            if (segments[i].equals("test")) return true;
+        }
+        return false;
     }
 }
