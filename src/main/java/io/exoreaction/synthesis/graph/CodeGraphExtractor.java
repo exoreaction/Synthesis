@@ -530,7 +530,7 @@ public class CodeGraphExtractor {
     public static boolean isSourceFile(String path) {
         for (LanguageExtractor lang : REGISTRY) {
             for (Ext ext : lang.extensions()) {
-                if (path.endsWith(ext.suffix())) return true;
+                if (ext.matches(path)) return true;
             }
         }
         return false;
@@ -565,11 +565,11 @@ public class CodeGraphExtractor {
      * or {@code null} if no language does. Drives the incremental changed-file dispatch so a
      * new language is handled automatically once it is in {@link #REGISTRY}.
      */
-    private LanguageExtractor extractorFor(Path file) {
+    LanguageExtractor extractorFor(Path file) { // package-private for CodeGraphExtractorTest (#507)
         String name = file.getFileName().toString();
         for (LanguageExtractor lang : REGISTRY) {
             for (Ext ext : lang.extensions()) {
-                if (name.endsWith(ext.suffix())) return lang;
+                if (ext.matches(name)) return lang;
             }
         }
         return null;

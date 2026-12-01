@@ -28,6 +28,12 @@ import java.util.stream.Stream;
  */
 public class TypeScriptLanguageExtractor implements LanguageExtractor {
 
+    /** The extensions this extractor claims; all matching goes through them (#507). */
+    static final Ext TS = new Ext(".ts");
+    static final Ext TSX = new Ext(".tsx");
+    /** Type declaration files, which are excluded although they end in {@code .ts}. */
+    private static final Ext DECLARATION = new Ext(".d.ts");
+
     /**
      * Matches ES6 import / require references and captures the module specifier.
      *
@@ -59,7 +65,7 @@ public class TypeScriptLanguageExtractor implements LanguageExtractor {
 
     @Override
     public Set<Ext> extensions() {
-        return Set.of(new Ext(".ts"), new Ext(".tsx"));
+        return Set.of(TS, TSX);
     }
 
     @Override
@@ -81,7 +87,7 @@ public class TypeScriptLanguageExtractor implements LanguageExtractor {
                     .filter(Files::isRegularFile)
                     .filter(p -> {
                         String s = p.toString();
-                        return (s.endsWith(".ts") || s.endsWith(".tsx")) && !s.endsWith(".d.ts");
+                        return (TS.matches(s) || TSX.matches(s)) && !DECLARATION.matches(s);
                     })
                     .filter(p -> !p.toString().contains("/."))
                     .filter(p -> !CodeGraphExtractor.isBuildArtifact(root, p));

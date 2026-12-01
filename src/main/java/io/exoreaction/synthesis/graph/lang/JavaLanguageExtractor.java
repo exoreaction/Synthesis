@@ -24,6 +24,9 @@ import java.util.stream.Stream;
  */
 public class JavaLanguageExtractor implements LanguageExtractor {
 
+    /** The extension this extractor claims; all matching goes through it (#507). */
+    static final Ext JAVA = new Ext(".java");
+
     private static final Logger LOG = Logger.getLogger(JavaLanguageExtractor.class.getName());
 
     private static final Pattern JAVA_IMPORT = Pattern.compile(
@@ -42,7 +45,7 @@ public class JavaLanguageExtractor implements LanguageExtractor {
 
     @Override
     public Set<Ext> extensions() {
-        return Set.of(new Ext(".java"));
+        return Set.of(JAVA);
     }
 
     @Override
@@ -64,7 +67,7 @@ public class JavaLanguageExtractor implements LanguageExtractor {
         try (Stream<Path> walk = Files.walk(root)) {
             Stream<Path> filtered = walk
                 .filter(Files::isRegularFile)
-                .filter(p -> p.toString().endsWith(".java"))
+                .filter(p -> JAVA.matches(p.toString()))
                 .filter(p -> !p.toString().contains("/."))  // skip hidden dirs
                 .filter(p -> !CodeGraphExtractor.isBuildArtifact(root, p))
                 .filter(p -> !isInSkippedRepo(root, p, skippedRepos));
@@ -160,7 +163,7 @@ public class JavaLanguageExtractor implements LanguageExtractor {
 
     String extractClassName(Path javaFile) {
         String name = javaFile.getFileName().toString();
-        return name.endsWith(".java") ? name.substring(0, name.length() - 5) : name;
+        return JAVA.stripFrom(name);
     }
 
     /**
@@ -185,7 +188,7 @@ public class JavaLanguageExtractor implements LanguageExtractor {
                     boolean hasJavaFiles;
                     try (Stream<Path> walk = Files.walk(subdir)) {
                         hasJavaFiles = walk.filter(Files::isRegularFile)
-                                .filter(p -> p.toString().endsWith(".java"))
+                                .filter(p -> JAVA.matches(p.toString()))
                                 .filter(p -> !p.toString().contains("/."))
                                 .filter(p -> !CodeGraphExtractor.isBuildArtifact(root, p))
                                 .findFirst()
