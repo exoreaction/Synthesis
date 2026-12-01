@@ -100,4 +100,19 @@ class TestCoverageAnalyzerTest {
         assertEquals("Service.java", untested.get(0).fileName());
     }
 
+    @Test
+    void findUntested_uses_the_same_test_path_rule_as_cross_format_links() {
+        // #508: a bare top-level test/ tree (no leading slash) and a module/test/ tree are test
+        // code to coverage exactly when they are to CrossFormatLinker.isTestPath.
+        SearchResult service = makeResult("src/main/Service.java", "Service.java");
+        SearchResult topLevel = makeResult("test/Helper.java", "Helper.java");
+        SearchResult module = makeResult("lib/test/Fixture.java", "Fixture.java");
+        SearchResult testing = makeResult("src/testing/Prod.java", "Prod.java");
+        var untested = new TestCoverageAnalyzer().findUntested(List.of(service, topLevel, module, testing));
+        assertEquals(List.of("Prod.java", "Service.java"), untested.stream().map(SearchResult::fileName).toList());
+        for (SearchResult r : List.of(service, topLevel, module, testing)) {
+            assertEquals(CrossFormatLinker.isTestPath(r.relativePath()), !untested.contains(r), r.relativePath());
+        }
+    }
+
 }

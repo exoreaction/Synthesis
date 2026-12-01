@@ -97,7 +97,7 @@ public class TestCoverageAnalyzer {
     }
 
     private boolean isTestFile(String relativePath) {
-        return relativePath.contains("src/test/") || relativePath.contains("/test/");
+        return CrossFormatLinker.isTestPath(relativePath); // one rule for the package (#508)
     }
 
     private int countTestMethods(SearchResult f, Path workspaceRoot) {

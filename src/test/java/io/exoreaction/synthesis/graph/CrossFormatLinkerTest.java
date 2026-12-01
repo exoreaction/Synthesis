@@ -15,6 +15,22 @@ import static org.junit.jupiter.api.Assertions.*;
 
 class CrossFormatLinkerTest {
 
+    @Test
+    void isTestPath_matches_a_directory_segment_named_test() {
+        // #508: one segment rule for the graph package instead of two substring rules
+        assertTrue(CrossFormatLinker.isTestPath("src/test/java/FooTest.java"));
+        assertTrue(CrossFormatLinker.isTestPath("test/resources/application.yaml"));
+        assertTrue(CrossFormatLinker.isTestPath("module/test/Fixture.java"));
+        assertTrue(CrossFormatLinker.isTestPath("module\\test\\Fixture.java"));
+        assertFalse(CrossFormatLinker.isTestPath("src/testing/Prod.java"));
+        assertFalse(CrossFormatLinker.isTestPath("contest/Prod.java"));
+        assertFalse(CrossFormatLinker.isTestPath("src/main/java/test"), "a file named test is not a test tree");
+        assertFalse(CrossFormatLinker.isTestPath("src/main/java/Foo.java"));
+        // Deliberate, and the cost the issue names: a test/ directory shipped under production
+        // resources is excluded too.
+        assertTrue(CrossFormatLinker.isTestPath("src/main/resources/test/data.yaml"));
+    }
+
     private final CrossFormatLinker linker = new CrossFormatLinker();
 
     private SearchResult makeResult(String relPath, String fileName) {
