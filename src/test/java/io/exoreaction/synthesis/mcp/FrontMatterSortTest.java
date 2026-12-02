@@ -29,12 +29,12 @@ class FrontMatterSortTest {
         Files.writeString(p, String.join("\n",
                 "---",
                 "type: \"issue\"",
-                "title: \"#2995 slice: master beats resolve\"",
+                "title: \"#42 slice: parser: resolve units\"",
                 "state: open",
                 "created: \"" + created + "\"",
                 "labels: []",
                 "tags:",
-                "  - mir",
+                "  - parser",
                 "---",
                 "# Body",
                 "created: 1999-01-01 is body text, not front matter",
@@ -46,7 +46,7 @@ class FrontMatterSortTest {
     void read_keepsTopLevelScalarsOnly() throws Exception {
         Map<String, String> fm = FrontMatterReader.read(issue("a.md", "2026-11-17"), "MARKDOWN");
         assertEquals("issue", fm.get("type"));
-        assertEquals("#2995 slice: master beats resolve", fm.get("title"));
+        assertEquals("#42 slice: parser: resolve units", fm.get("title"));
         assertEquals("open", fm.get("state"));
         assertEquals("2026-11-17", fm.get("created"));
         assertFalse(fm.containsKey("labels"), "inline list skipped");
