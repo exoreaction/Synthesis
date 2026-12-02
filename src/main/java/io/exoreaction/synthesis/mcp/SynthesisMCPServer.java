@@ -792,8 +792,8 @@ public class SynthesisMCPServer {
         toolsArray.add(createToolDefinition(
                 "match_skills",
                 "Find Claude Code skills relevant to a task description. " +
-                        "Scans flat *.yaml/*.yml files directly in ~/.claude/skills/ (does not read " +
-                        "<skill>/SKILL.md subdirectories, the standard format) and ranks skills by " +
+                        "Reads <skill>/SKILL.md (front matter + body) and flat *.yaml/*.yml files in " +
+                        "~/.claude/skills/ (or skills_dir) and ranks skills by " +
                         "relevance using trigger phrases, name/description, and instruction keyword overlap. " +
                         "Use this BEFORE starting a task to discover which skills to load. " +
                         "Returns top-N skills with scores and matched terms.",
