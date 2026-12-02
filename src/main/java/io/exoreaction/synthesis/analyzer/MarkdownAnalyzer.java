@@ -30,7 +30,19 @@ public class MarkdownAnalyzer implements FileAnalyzer {
     private static final Pattern FRONT_MATTER_PATTERN = Pattern.compile("^---\\s*$", Pattern.MULTILINE);
     private static final Pattern BOLD_PATTERN = Pattern.compile("\\*\\*([^*]+)\\*\\*");
 
-    private static final int CONTENT_PREVIEW_LIMIT = 10240; // 10 KB
+    private final int contentPreviewLimit;
+
+    public MarkdownAnalyzer() {
+        this(AnalyzerRegistry.DEFAULT_CONTENT_PREVIEW_BYTES);
+    }
+
+    /**
+     * @param contentPreviewLimit characters of file content kept as the content preview,
+     *                            which is what the full-text index searches
+     */
+    public MarkdownAnalyzer(int contentPreviewLimit) {
+        this.contentPreviewLimit = contentPreviewLimit;
+    }
 
     @Override
     public boolean canAnalyze(FileMetadata metadata) {
@@ -76,8 +88,8 @@ public class MarkdownAnalyzer implements FileAnalyzer {
         );
 
         // Content preview (truncated for index)
-        String preview = content.length() > CONTENT_PREVIEW_LIMIT
-                ? content.substring(0, CONTENT_PREVIEW_LIMIT)
+        String preview = content.length() > contentPreviewLimit
+                ? content.substring(0, contentPreviewLimit)
                 : content;
 
         return AnalysisResult.builder()

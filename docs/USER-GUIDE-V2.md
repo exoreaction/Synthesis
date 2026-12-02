@@ -201,6 +201,7 @@ scan:
     - "**/target/**"
     - "**/build/**"
   maxFileSizeBytes: 10485760   # 10 MB
+  contentPreviewBytes: 10240    # text kept per file for full-text search; raise for large source files, then rescan
 
 search:
   maxResults: 20

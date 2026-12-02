@@ -837,7 +837,7 @@ public class MaintainCommand implements Callable<Integer> {
         DirectoryScanner scanner = new DirectoryScanner(workspaceRoot, config.getScan(), verbose);
         ScanResult scanResult = scanner.scan();
 
-        AnalyzerRegistry analyzers = new AnalyzerRegistry();
+        AnalyzerRegistry analyzers = AnalyzerRegistry.forConfig(config);
         FileIndexer fileIndexer = new FileIndexer();
 
         int indexed = 0;
@@ -912,7 +912,7 @@ public class MaintainCommand implements Callable<Integer> {
     private int applyChanges(WorkspaceManager workspace, ScanState.ChangeSet changes) throws IOException {
         SynthesisConfig config = ConfigLoader.load(workspace.getWorkspaceRoot());
         SubWorkspaceResolver subWsResolver = new SubWorkspaceResolver(config);
-        AnalyzerRegistry analyzers = new AnalyzerRegistry();
+        AnalyzerRegistry analyzers = AnalyzerRegistry.forConfig(config);
         FileIndexer fileIndexer = new FileIndexer();
         int updated = 0;
 

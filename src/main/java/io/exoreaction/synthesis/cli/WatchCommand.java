@@ -544,7 +544,7 @@ public class WatchCommand implements Callable<Integer> {
      */
     void watchLoop(WatchService watchService, WorkspaceManager workspace,
                    SynthesisConfig config, Path workspaceRoot) throws IOException, InterruptedException {
-        AnalyzerRegistry analyzers = new AnalyzerRegistry();
+        AnalyzerRegistry analyzers = AnalyzerRegistry.forConfig(config);
         FileIndexer fileIndexer = new FileIndexer();
 
         // Batch changes for debouncing

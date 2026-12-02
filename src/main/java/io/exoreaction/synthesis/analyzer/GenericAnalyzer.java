@@ -13,7 +13,19 @@ import java.util.Map;
  */
 public class GenericAnalyzer implements FileAnalyzer {
 
-    private static final int CONTENT_PREVIEW_LIMIT = 10240;
+    private final int contentPreviewLimit;
+
+    public GenericAnalyzer() {
+        this(AnalyzerRegistry.DEFAULT_CONTENT_PREVIEW_BYTES);
+    }
+
+    /**
+     * @param contentPreviewLimit characters of file content kept as the content preview,
+     *                            which is what the full-text index searches
+     */
+    public GenericAnalyzer(int contentPreviewLimit) {
+        this.contentPreviewLimit = contentPreviewLimit;
+    }
 
     @Override
     public boolean canAnalyze(FileMetadata metadata) {
@@ -27,7 +39,7 @@ public class GenericAnalyzer implements FileAnalyzer {
 
         String contentPreview = "";
         if (metadata.isIndexableContent()) {
-            contentPreview = FileUtils.readPreview(metadata.path(), CONTENT_PREVIEW_LIMIT);
+            contentPreview = FileUtils.readPreview(metadata.path(), contentPreviewLimit);
         }
 
         return AnalysisResult.builder()

@@ -17,16 +17,35 @@ public class AnalyzerRegistry {
     private final List<FileAnalyzer> analyzers;
     private final GenericAnalyzer fallback;
 
+    /** Default characters of content kept per file for the full-text index (10 KB). */
+    public static final int DEFAULT_CONTENT_PREVIEW_BYTES = 10240;
+
     public AnalyzerRegistry() {
-        this.fallback = new GenericAnalyzer();
+        this(DEFAULT_CONTENT_PREVIEW_BYTES);
+    }
+
+    /**
+     * @param contentPreviewBytes characters of content kept per text file (code, markdown,
+     *                            yaml, other text); only this prefix is full-text searchable
+     */
+    public AnalyzerRegistry(int contentPreviewBytes) {
+        int limit = contentPreviewBytes > 0 ? contentPreviewBytes : DEFAULT_CONTENT_PREVIEW_BYTES;
+        this.fallback = new GenericAnalyzer(limit);
         this.analyzers = List.of(
-                new MarkdownAnalyzer(),
-                new CodeAnalyzer(),
-                new YamlAnalyzer(),
+                new MarkdownAnalyzer(limit),
+                new CodeAnalyzer(limit),
+                new YamlAnalyzer(limit),
                 new PdfAnalyzer(),
                 new ImageAnalyzer(),
                 new VideoAnalyzer()
         );
+    }
+
+    /** A registry using the workspace's {@code scan.contentPreviewBytes}. */
+    public static AnalyzerRegistry forConfig(io.exoreaction.synthesis.config.SynthesisConfig config) {
+        return config != null && config.getScan() != null
+                ? new AnalyzerRegistry(config.getScan().getContentPreviewBytes())
+                : new AnalyzerRegistry();
     }
 
     /**

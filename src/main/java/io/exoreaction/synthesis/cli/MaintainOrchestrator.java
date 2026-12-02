@@ -789,7 +789,7 @@ public class MaintainOrchestrator {
                 workspaceRoot, config.getScan(), false);
         ScanResult scanResult = scanner.scan();
 
-        AnalyzerRegistry analyzers = new AnalyzerRegistry();
+        AnalyzerRegistry analyzers = AnalyzerRegistry.forConfig(config);
         FileIndexer fileIndexer = new FileIndexer();
 
         int indexed = 0;
@@ -825,7 +825,7 @@ public class MaintainOrchestrator {
     private int applyChanges(WorkspaceManager workspace,
                               ScanState.ChangeSet changes) throws IOException {
         SubWorkspaceResolver subWsResolver = new SubWorkspaceResolver(config);
-        AnalyzerRegistry analyzers = new AnalyzerRegistry();
+        AnalyzerRegistry analyzers = AnalyzerRegistry.forConfig(config);
         FileIndexer fileIndexer = new FileIndexer();
         int updated = 0;
 

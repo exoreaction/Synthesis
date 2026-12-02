@@ -27,7 +27,19 @@ import java.util.*;
  */
 public class YamlAnalyzer implements FileAnalyzer {
 
-    private static final int CONTENT_PREVIEW_LIMIT = 10240;
+    private final int contentPreviewLimit;
+
+    public YamlAnalyzer() {
+        this(AnalyzerRegistry.DEFAULT_CONTENT_PREVIEW_BYTES);
+    }
+
+    /**
+     * @param contentPreviewLimit characters of file content kept as the content preview,
+     *                            which is what the full-text index searches
+     */
+    public YamlAnalyzer(int contentPreviewLimit) {
+        this.contentPreviewLimit = contentPreviewLimit;
+    }
 
     private static final ObjectMapper JSON = new ObjectMapper();
 
@@ -613,8 +625,8 @@ public class YamlAnalyzer implements FileAnalyzer {
     }
 
     private String truncate(String content) {
-        return content.length() > CONTENT_PREVIEW_LIMIT
-                ? content.substring(0, CONTENT_PREVIEW_LIMIT) : content;
+        return content.length() > contentPreviewLimit
+                ? content.substring(0, contentPreviewLimit) : content;
     }
 
     private String truncateString(String s, int maxLen) {
