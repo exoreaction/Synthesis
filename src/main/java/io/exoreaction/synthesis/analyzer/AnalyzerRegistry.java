@@ -41,10 +41,10 @@ public class AnalyzerRegistry {
         );
     }
 
-    /** A registry using the workspace's {@code scan.contentPreviewBytes}. */
+    /** A registry using the workspace's {@code search.contentPreviewBytes}. */
     public static AnalyzerRegistry forConfig(io.exoreaction.synthesis.config.SynthesisConfig config) {
-        return config != null && config.getScan() != null
-                ? new AnalyzerRegistry(config.getScan().getContentPreviewBytes())
+        return config != null && config.getSearch() != null
+                ? new AnalyzerRegistry(config.getSearch().getContentPreviewBytes())
                 : new AnalyzerRegistry();
     }
 

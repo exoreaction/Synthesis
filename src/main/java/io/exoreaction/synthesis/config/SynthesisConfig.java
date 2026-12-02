@@ -237,9 +237,6 @@ public class SynthesisConfig {
         private boolean useSmartDefaults = true;
         private boolean computeHashes = true;
         private long maxFileSizeBytes = 10 * 1024 * 1024; // 10 MB
-        /** Characters of each text file kept for the full-text index; beyond this a file is
-         *  findable only by name, summary, headings and symbols. */
-        private int contentPreviewBytes = 10240;
 
         public List<String> getIncludePatterns() { return includePatterns; }
         public void setIncludePatterns(List<String> includePatterns) { this.includePatterns = includePatterns; }
@@ -255,9 +252,6 @@ public class SynthesisConfig {
 
         public long getMaxFileSizeBytes() { return maxFileSizeBytes; }
         public void setMaxFileSizeBytes(long maxFileSizeBytes) { this.maxFileSizeBytes = maxFileSizeBytes; }
-
-        public int getContentPreviewBytes() { return contentPreviewBytes; }
-        public void setContentPreviewBytes(int contentPreviewBytes) { this.contentPreviewBytes = contentPreviewBytes; }
 
         /**
          * Returns the effective exclude patterns to use for scanning.

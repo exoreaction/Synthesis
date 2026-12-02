@@ -13,7 +13,7 @@ import java.time.Instant;
 
 import static org.junit.jupiter.api.Assertions.*;
 
-/** {@code scan.contentPreviewBytes} sets how much of each text file the full-text index sees. */
+/** {@code search.contentPreviewBytes} sets how much of each text file the full-text index sees. */
 class ContentPreviewLimitTest {
 
     private static final String MARKER = "lateMarkerTerm";
@@ -60,15 +60,15 @@ class ContentPreviewLimitTest {
     }
 
     @Test
-    void forConfig_readsScanContentPreviewBytesFromConfigYaml() throws Exception {
+    void forConfig_readsSearchContentPreviewBytesFromConfigYaml() throws Exception {
         Path ws = Files.createDirectories(tempDir.resolve("ws"));
         Files.createDirectories(ws.resolve(".synthesis"));
-        Files.writeString(ws.resolve(".synthesis/config.yaml"), "scan:\n  contentPreviewBytes: 65536\n");
+        Files.writeString(ws.resolve(".synthesis/config.yaml"), "search:\n  contentPreviewBytes: 65536\n");
         SynthesisConfig config = ConfigLoader.load(ws);
-        assertEquals(65536, config.getScan().getContentPreviewBytes());
+        assertEquals(65536, config.getSearch().getContentPreviewBytes());
 
         FileMetadata ts = fileWithLateMarker("big.ts", FileUtils.FileType.CODE, "TypeScript", "const a = 1;");
         assertTrue(AnalyzerRegistry.forConfig(config).analyze(ts).contentPreview().contains(MARKER));
-        assertEquals(10240, new SynthesisConfig().getScan().getContentPreviewBytes());
+        assertEquals(10240, new SynthesisConfig().getSearch().getContentPreviewBytes());
     }
 }
