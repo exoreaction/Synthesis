@@ -29,6 +29,7 @@ import java.io.IOException;
 import java.nio.charset.StandardCharsets;
 import java.nio.file.*;
 import java.nio.file.attribute.BasicFileAttributes;
+import java.time.Duration;
 import java.time.Instant;
 import java.time.LocalTime;
 import java.time.format.DateTimeFormatter;
@@ -341,6 +342,42 @@ public class WatchCommand implements Callable<Integer> {
         return 0;
     }
 
+    /** Starts the background watcher process. Visible for testing. */
+    @FunctionalInterface
+    interface DaemonLauncher {
+        Process launch(List<String> command, Path logFile) throws IOException;
+    }
+
+    private static final DaemonLauncher DEFAULT_LAUNCHER = (command, logFile) -> {
+        ProcessBuilder pb = new ProcessBuilder(command);
+        pb.redirectOutput(ProcessBuilder.Redirect.to(logFile.toFile()));
+        pb.redirectErrorStream(true);
+        // Inherit environment (including SYNTHESIS_EDITION)
+        return pb.start();
+    };
+
+    // Visible for testing: replaces the real re-launch of the Synthesis JAR.
+    DaemonLauncher daemonLauncher;
+
+    // How long --daemon waits for the watcher to write its own PID file.
+    Duration daemonClaimTimeout = Duration.ofSeconds(60);
+
+    /**
+     * Waits until {@code process} has written its own PID to {@code pidFile}.
+     *
+     * @return true once the PID file names the process; false if it exited first or the
+     *         timeout passed
+     */
+    static boolean awaitPidClaim(Process process, Path pidFile, Duration timeout)
+            throws InterruptedException {
+        long deadline = System.nanoTime() + timeout.toNanos();
+        while (true) {
+            if (readPid(pidFile).filter(p -> p == process.pid()).isPresent()) return true;
+            if (!process.isAlive() || System.nanoTime() >= deadline) return false;
+            Thread.sleep(100);
+        }
+    }
+
     /**
      * Handles --daemon: spawns the watcher as a background process.
      *
@@ -348,7 +385,8 @@ public class WatchCommand implements Callable<Integer> {
      * but without --daemon, redirecting output to a log file. The spawned
      * process writes its own PID file.
      */
-    private Integer handleDaemonStart(Path workspaceRoot, Path pidFile) throws IOException {
+    Integer handleDaemonStart(Path workspaceRoot, Path pidFile)
+            throws IOException, InterruptedException {
         // Check if already running
         Optional<Long> existingPid = readPid(pidFile);
         if (existingPid.isPresent() && isProcessAlive(existingPid.get())) {
@@ -364,7 +402,7 @@ public class WatchCommand implements Callable<Integer> {
         Path synthesisHome = Path.of(System.getProperty("user.home"), ".synthesis");
         Path jarPath = synthesisHome.resolve("lib/current.jar");
 
-        if (!Files.exists(jarPath)) {
+        if (daemonLauncher == null && !Files.exists(jarPath)) {
             AnsiOutput.printError("Cannot find Synthesis JAR at: " + jarPath);
             return 1;
         }
@@ -384,16 +422,22 @@ public class WatchCommand implements Callable<Integer> {
         // Log file for daemon output
         Path logFile = pidFile.getParent().resolve("daemon.log");
 
-        ProcessBuilder pb = new ProcessBuilder(command);
-        pb.redirectOutput(ProcessBuilder.Redirect.to(logFile.toFile()));
-        pb.redirectErrorStream(true);
+        Process process = (daemonLauncher != null ? daemonLauncher : DEFAULT_LAUNCHER)
+                .launch(command, logFile);
 
-        // Inherit environment (including SYNTHESIS_EDITION)
-        Process process = pb.start();
-
-        // Write the PID of the spawned process
+        // The watcher writes daemon.pid itself (runForeground -> writePid). Writing the child's
+        // PID here made the child find "its" PID alive at startup and exit as a duplicate.
         long pid = process.pid();
-        Files.writeString(pidFile, String.valueOf(pid), StandardCharsets.UTF_8);
+        if (!awaitPidClaim(process, pidFile, daemonClaimTimeout)) {
+            if (!process.isAlive()) {
+                AnsiOutput.printError("Daemon exited during startup (exit code "
+                        + process.exitValue() + ").");
+                AnsiOutput.printInfo("Log: " + logFile);
+                return 1;
+            }
+            AnsiOutput.printWarning("Daemon (PID: " + pid + ") has not written its PID file after "
+                    + daemonClaimTimeout.toSeconds() + "s. Check: synthesis watch --status");
+        }
 
         System.out.println();
         AnsiOutput.printSuccess("Daemon started (PID: " + pid + ")");
