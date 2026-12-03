@@ -246,6 +246,10 @@ public class SynthesisToolHandler {
         if (previewLength < 100) previewLength = 100;
         if (previewLength > 3000) previewLength = 3000;
 
+        int matchLines = params.has("matchLines") ? params.get("matchLines").asInt(3) : 3;
+        if (matchLines < 0) matchLines = 0;
+        if (matchLines > 20) matchLines = 20;
+
         // --- KCP temporal parameters ---
         String asOf = params.has("as_of") && !params.get("as_of").isNull()
                 ? params.get("as_of").asText() : null;
@@ -272,7 +276,8 @@ public class SynthesisToolHandler {
 
         // Multi-workspace search
         if (multiWorkspaceMode && !hasExplicitWorkspace(params)) {
-            return handleMultiWorkspaceSearch(query, fileType, subWorkspace, limit, previewLength, startTime);
+            return handleMultiWorkspaceSearch(query, fileType, subWorkspace, limit, previewLength, matchLines,
+                    startTime);
         }
 
         // Single workspace search (original behavior)
@@ -303,7 +308,7 @@ public class SynthesisToolHandler {
             queryLogger.log(query, workspacePath.toString(), results.size(), elapsedMs);
 
             ObjectNode response = buildSearchResponse(results, elapsedMs, workspacePath.toString(),
-                    query, previewLength);
+                    query, previewLength, matchLines);
 
             // Add routing diagnostics (#371 item 2)
             if (boostReport != null && boostReport.boostedCount() > 0) {
@@ -541,7 +546,7 @@ public class SynthesisToolHandler {
     private ObjectNode handleMultiWorkspaceSearch(String query, String fileType,
                                                     String subWorkspace,
                                                     int limit, int previewLength,
-                                                    long startTime) throws McpToolException {
+                                                    int matchLines, long startTime) throws McpToolException {
         try {
             MultiWorkspaceSearch multiSearch = new MultiWorkspaceSearch(allWorkspaces);
             MultiWorkspaceSearch.MultiSearchResult multiResult;
@@ -559,8 +564,10 @@ public class SynthesisToolHandler {
             for (MultiWorkspaceSearch.GroupedResults group : multiResult.groups()) {
                 if (group.hasError() || !group.hasResults()) continue;
 
+                int matchedResults = 0; // line matching is capped per workspace
                 for (SearchResult result : group.results()) {
-                    ObjectNode item = buildSearchResultNode(result, query, previewLength);
+                    int lines = matchedResults++ < SearchLineMatcher.MAX_MATCHED_RESULTS ? matchLines : 0;
+                    ObjectNode item = buildSearchResultNode(result, query, previewLength, lines);
                     // Add workspace info to each result
                     item.put("workspace", group.workspace().path().toString());
                     item.put("workspaceName", group.workspace().name());
@@ -608,7 +615,8 @@ public class SynthesisToolHandler {
     /**
      * Builds a search result node from a SearchResult.
      */
-    private ObjectNode buildSearchResultNode(SearchResult result, String query, int previewLength) {
+    ObjectNode buildSearchResultNode(SearchResult result, String query, int previewLength,
+                                     int matchLines) {
         ObjectNode item = mapper.createObjectNode();
         item.put("path", result.path().toString());
         item.put("relativePath", result.relativePath());
@@ -618,6 +626,19 @@ public class SynthesisToolHandler {
 
         if (!result.summary().isEmpty()) {
             item.put("snippet", smartExcerpt(result.summary(), query, previewLength));
+        }
+
+        List<SearchLineMatcher.LineMatch> lineMatches =
+                SearchLineMatcher.find(result.path(), result.fileType(), query, matchLines);
+        if (!lineMatches.isEmpty()) {
+            ArrayNode matches = mapper.createArrayNode();
+            for (SearchLineMatcher.LineMatch m : lineMatches) {
+                ObjectNode match = mapper.createObjectNode();
+                match.put("line", m.line());
+                match.put("text", m.text());
+                matches.add(match);
+            }
+            item.set("matches", matches);
         }
 
         ObjectNode metadata = mapper.createObjectNode();
@@ -646,13 +667,16 @@ public class SynthesisToolHandler {
      * Builds the standard search response from a list of results.
      * Includes workspace-level freshness metadata (scan age, confidence).
      */
-    private ObjectNode buildSearchResponse(List<SearchResult> results, long elapsedMs,
-                                           String workspace, String query, int previewLength) {
+    ObjectNode buildSearchResponse(List<SearchResult> results, long elapsedMs,
+                                           String workspace, String query, int previewLength,
+                                           int matchLines) {
         ObjectNode response = mapper.createObjectNode();
         ArrayNode resultsArray = mapper.createArrayNode();
 
+        int matchedResults = 0;
         for (SearchResult result : results) {
-            resultsArray.add(buildSearchResultNode(result, query, previewLength));
+            int lines = matchedResults++ < SearchLineMatcher.MAX_MATCHED_RESULTS ? matchLines : 0;
+            resultsArray.add(buildSearchResultNode(result, query, previewLength, lines));
         }
 
         response.set("results", resultsArray);

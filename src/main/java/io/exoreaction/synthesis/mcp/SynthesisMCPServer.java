@@ -1005,6 +1005,17 @@ public class SynthesisMCPServer {
                 "Excerpt is centred on the matching section, not the file start.");
         properties.set("previewLength", previewLength);
 
+        ObjectNode matchLines = mapper.createObjectNode();
+        matchLines.put("type", "number");
+        matchLines.put("default", 3);
+        matchLines.put("description",
+                "Per text hit (code, markdown, yaml, json, config), return up to this many lines " +
+                "that contain the query terms, as 'matches': [{line, text}] with 1-based line " +
+                "numbers read from the file at query time (0-20, default 3; 0 disables). " +
+                "Only the top 20 hits per workspace get matches. " +
+                "Use the line numbers to cite or open the file at the right place.");
+        properties.set("matchLines", matchLines);
+
         ObjectNode subWorkspace = mapper.createObjectNode();
         subWorkspace.put("type", "string");
         subWorkspace.put("description", "Filter results by a logical sub-workspace tag configured in " +
