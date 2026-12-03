@@ -114,38 +114,55 @@ public class SynthesisToolHandler {
      *
      * <p>Accepts:
      * <ul>
-     *   <li>Absolute paths (existing directory) — used directly.</li>
-     *   <li>Workspace names or directory basenames — resolved against {@code allWorkspaces}
-     *       in multi-workspace mode.</li>
+     *   <li>Absolute paths — used directly (a missing directory fails later with
+     *       "Workspace directory does not exist").</li>
+     *   <li>Workspace names or directory basenames — resolved against the server's
+     *       configured workspaces, in single- and multi-workspace mode. A name is matched
+     *       before it is tried as a path relative to the server's working directory, so a
+     *       same-named directory in that working directory cannot shadow a configured
+     *       workspace.</li>
      * </ul>
      *
-     * @throws McpToolException if the requested name matches more than one workspace
+     * @throws McpToolException if the name matches more than one workspace, or if a
+     *         relative value matches no configured workspace and no existing directory
      */
-    private Path resolveWorkspace(JsonNode params) throws McpToolException {
-        if (params != null && params.has("workspace") && !params.get("workspace").isNull()) {
-            String ws = params.get("workspace").asText();
-            if (!ws.isBlank()) {
-                Path asPath = Path.of(ws).toAbsolutePath().normalize();
-                if (Files.exists(asPath)) {
-                    return asPath;
-                }
-                if (multiWorkspaceMode) {
-                    List<Path> matches = allWorkspaces.stream()
-                            .filter(p -> workspaceMatches(p, ws))
-                            .toList();
-                    if (matches.size() == 1) {
-                        return matches.get(0);
-                    }
-                    if (matches.size() > 1) {
-                        List<String> matchStrings = matches.stream().map(Path::toString).toList();
-                        throw new McpToolException(JsonRpcMessage.INVALID_PARAMS,
-                                "Ambiguous workspace '" + ws + "'. Use an absolute path. Matches: " + matchStrings);
-                    }
-                }
-                return asPath;
-            }
+    Path resolveWorkspace(JsonNode params) throws McpToolException {
+        if (params == null || !params.has("workspace") || params.get("workspace").isNull()) {
+            return defaultWorkspace;
         }
-        return defaultWorkspace;
+        String ws = params.get("workspace").asText();
+        if (ws.isBlank()) {
+            return defaultWorkspace;
+        }
+        Path raw = Path.of(ws);
+        if (raw.isAbsolute()) {
+            return raw.normalize();
+        }
+        List<Path> matches = allWorkspaces.stream()
+                .filter(p -> workspaceMatches(p, ws))
+                .toList();
+        if (matches.size() == 1) {
+            return matches.get(0);
+        }
+        if (matches.size() > 1) {
+            List<String> matchStrings = matches.stream().map(Path::toString).toList();
+            throw new McpToolException(JsonRpcMessage.INVALID_PARAMS,
+                    "Ambiguous workspace '" + ws + "'. Use an absolute path. Matches: " + matchStrings);
+        }
+        Path relative = raw.toAbsolutePath().normalize();
+        if (Files.isDirectory(relative)) {
+            return relative;
+        }
+        throw new McpToolException(JsonRpcMessage.INVALID_PARAMS,
+                "Unknown workspace '" + ws + "'. Use an absolute path or one of the configured workspaces: "
+                        + knownWorkspaceNames());
+    }
+
+    /** Configured workspaces as "basename (absolute path)" for error messages. */
+    private List<String> knownWorkspaceNames() {
+        return allWorkspaces.stream()
+                .map(p -> (p.getFileName() != null ? p.getFileName() + " " : "") + "(" + p + ")")
+                .toList();
     }
 
     /**
