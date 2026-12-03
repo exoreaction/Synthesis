@@ -8,6 +8,8 @@ import java.nio.file.Path;
 import java.util.List;
 import java.util.Set;
 
+import io.exoreaction.synthesis.skills.SkillMatcher.SkillMatch;
+
 import static org.junit.jupiter.api.Assertions.*;
 
 class SkillMatcherTest {
@@ -194,17 +196,74 @@ class SkillMatcherTest {
         assertEquals(0, SkillMatcher.countSubdirectorySkills(nonExistent));
     }
 
+    private Path writeSkillMd(String dir, String content) throws Exception {
+        Path skillDir = Files.createDirectories(tempDir.resolve(dir));
+        Path file = skillDir.resolve("SKILL.md");
+        Files.writeString(file, content);
+        return file;
+    }
+
     @Test
-    void testMatchStillReturnsEmptyForSubdirectoryOnlySkills() throws Exception {
-        // Documents current match()/list() scope: subdirectory-format skills are
-        // not indexed (Option A fix from issue #340 is a warning, not format support).
-        Path skillDir = tempDir.resolve("deployment");
-        Files.createDirectory(skillDir);
-        Files.writeString(skillDir.resolve("SKILL.md"), "---\nname: deployment\n---\nBody.");
+    void testMatchReadsSkillMdFrontMatterAndBody() throws Exception {
+        Path file = writeSkillMd("deployment",
+                "---\nname: deployment\ndescription: Safe deploy protocol for sandbox and prod\n---\n"
+                        + "# Deployment\nRun the rollback checklist first.\n");
+
+        List<SkillMatcher.SkillMatch> byDescription = SkillMatcher.match(tempDir, "deploy to sandbox", 5);
+        assertEquals(1, byDescription.size());
+        assertEquals("deployment", byDescription.get(0).skillName());
+        assertEquals(file, byDescription.get(0).filePath());
+
+        List<SkillMatch> byBody = SkillMatcher.match(tempDir, "rollback checklist", 5);
+        assertEquals(1, byBody.size(), "markdown body is scored as instructions");
+    }
+
+    @Test
+    void testSkillMdNameDefaultsToDirectoryAndTriggersUnderMetadata() throws Exception {
+        writeSkillMd("ci-runners",
+                "---\ndescription: Self-hosted runner care\nmetadata:\n  trigger_phrases:\n"
+                        + "    - \"pending workflow\"\n---\nBody.\n");
+
+        List<SkillMatch> matches = SkillMatcher.match(tempDir, "why is my workflow pending", 5);
+        assertEquals(1, matches.size());
+        assertEquals("ci-runners", matches.get(0).skillName());
+        assertTrue(matches.get(0).score() >= 10, "trigger phrase scored: " + matches.get(0).score());
+    }
+
+    @Test
+    void testSkillMdWithoutFrontMatterIsSkipped() throws Exception {
+        writeSkillMd("notes", "# Just notes about deploy\n");
+        writeSkillMd("open", "---\nname: open\ndescription: deploy\n");
 
         assertTrue(SkillMatcher.match(tempDir, "deploy", 5).isEmpty());
         assertTrue(SkillMatcher.list(tempDir).isEmpty());
-        assertEquals(1, SkillMatcher.countSubdirectorySkills(tempDir),
-                "warning signal should fire even though match/list stay empty");
+    }
+
+    @Test
+    void testSameSkillInYamlAndSkillMdIsReportedOnce() throws Exception {
+        writeSkill("deployment.yaml", "deployment", "Discovery sidecar",
+                "  - \"deploy to test\"\n", "Load deployment/SKILL.md.");
+        Path md = writeSkillMd("deployment",
+                "---\nname: deployment\ndescription: Safe deploy protocol\n---\nBody.\n");
+        writeSkillMd("testing", "---\nname: testing\ndescription: Run the test suites\n---\nBody.\n");
+
+        List<SkillMatch> matches = SkillMatcher.match(tempDir, "deploy to test", 5);
+        assertEquals(2, matches.size());
+        assertEquals(1, matches.stream().filter(m -> m.skillName().equals("deployment")).count());
+        assertEquals("deployment", matches.get(0).skillName(), "best-scoring entry (the sidecar's trigger) kept");
+
+        List<SkillMatch> all = SkillMatcher.list(tempDir);
+        assertEquals(List.of("deployment", "testing"), all.stream().map(SkillMatch::skillName).toList());
+        assertEquals(md, all.get(0).filePath(), "list prefers SKILL.md over the sidecar");
+    }
+
+    @Test
+    void testSkillFilesListsBothLayouts() throws Exception {
+        writeSkill("flat.yaml", "flat", "Flat", "  - \"x\"\n", "x");
+        writeSkillMd("nested", "---\nname: nested\n---\n");
+        Files.createDirectories(tempDir.resolve("scratch"));
+
+        assertEquals(List.of(tempDir.resolve("flat.yaml"), tempDir.resolve("nested/SKILL.md")),
+                SkillMatcher.skillFiles(tempDir));
     }
 }

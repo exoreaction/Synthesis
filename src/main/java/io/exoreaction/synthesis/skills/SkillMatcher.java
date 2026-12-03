@@ -13,8 +13,10 @@ import java.util.stream.Stream;
 /**
  * Matches Claude Code skill files against a query using keyword scoring.
  *
- * <p>Scans a directory of {@code *.yaml} skill files and scores each against
- * the query using:
+ * <p>Scans a skills directory and scores each skill against the query. Two layouts
+ * are read: flat {@code <name>.yaml}/{@code .yml} files, and Claude Code's
+ * {@code <name>/SKILL.md} (YAML front matter, markdown body as instructions).
+ * When both exist for one skill name, it is reported once. Scoring:
  * <ul>
  *   <li>Trigger phrase exact match → 5 pts each</li>
  *   <li>Name / description keyword overlap → 2 pts per match</li>
@@ -39,7 +41,7 @@ public class SkillMatcher {
      * Scans {@code skillsDir} and returns up to {@code topN} skills ranked
      * by relevance to {@code query}.
      *
-     * @param skillsDir directory containing {@code *.yaml} skill files
+     * @param skillsDir skills directory (flat YAML files and/or {@code <name>/SKILL.md})
      * @param query     natural-language task description
      * @param topN      maximum number of results to return
      * @return ranked list of matches, highest score first; empty list if dir absent
@@ -54,28 +56,7 @@ public class SkillMatcher {
             return List.of();
         }
 
-        List<SkillMatch> results = new ArrayList<>();
-
-        try (Stream<Path> paths = Files.list(skillsDir)) {
-            List<Path> yamlFiles = paths
-                    .filter(p -> p.toString().endsWith(".yaml") || p.toString().endsWith(".yml"))
-                    .sorted()
-                    .collect(Collectors.toList());
-
-            for (Path file : yamlFiles) {
-                SkillMatch m = scoreFile(file, queryTerms);
-                if (m != null && m.score() > 0) {
-                    results.add(m);
-                }
-            }
-        } catch (IOException e) {
-            // Best-effort: return whatever we collected
-        }
-
-        return results.stream()
-                .sorted(Comparator.comparingDouble(SkillMatch::score).reversed())
-                .limit(topN)
-                .collect(Collectors.toList());
+        return rank(skillFiles(skillsDir), queryTerms, topN);
     }
 
     /**
@@ -83,7 +64,7 @@ public class SkillMatcher {
      * Use this when you want to avoid re-scanning the directory (e.g. to exclude
      * files created during the current run).
      *
-     * @param skillFiles pre-collected list of {@code *.yaml} skill file paths
+     * @param skillFiles pre-collected skill files ({@code *.yaml}/{@code *.yml} or {@code SKILL.md})
      * @param query      natural-language task description
      * @param topN       maximum number of results to return
      * @return ranked list of matches, highest score first; empty list if input is empty
@@ -96,52 +77,72 @@ public class SkillMatcher {
         if (queryTerms.isEmpty()) {
             return List.of();
         }
-        List<SkillMatch> results = new ArrayList<>();
-        for (Path file : skillFiles) {
+        return rank(skillFiles, queryTerms, topN);
+    }
+
+    /** Scores each file, keeps the best-scoring entry per skill name, ranks by score. */
+    private static List<SkillMatch> rank(Collection<Path> files, Set<String> queryTerms, int topN) {
+        Map<String, SkillMatch> best = new LinkedHashMap<>();
+        for (Path file : files) {
             SkillMatch m = scoreFile(file, queryTerms);
             if (m != null && m.score() > 0) {
-                results.add(m);
+                best.merge(m.skillName(), m, (a, b) -> b.score() > a.score() ? b : a);
             }
         }
-        return results.stream()
+        return best.values().stream()
                 .sorted(Comparator.comparingDouble(SkillMatch::score).reversed())
                 .limit(topN)
                 .collect(Collectors.toList());
     }
 
     /**
+     * The skill files in {@code skillsDir}: flat {@code *.yaml}/{@code *.yml} files directly
+     * inside it, and {@code <name>/SKILL.md} in its immediate subdirectories. Sorted by path.
+     *
+     * @param skillsDir skills directory
+     * @return skill files; empty list if dir absent or unreadable
+     */
+    public static List<Path> skillFiles(Path skillsDir) {
+        if (skillsDir == null || !Files.isDirectory(skillsDir)) {
+            return List.of();
+        }
+        try (Stream<Path> paths = Files.list(skillsDir)) {
+            return paths
+                    .map(p -> Files.isDirectory(p) ? p.resolve(SKILL_MD) : p)
+                    .filter(p -> isFlatYaml(p) || (isSkillMd(p) && Files.isRegularFile(p)))
+                    .sorted()
+                    .collect(Collectors.toList());
+        } catch (IOException e) {
+            return List.of();
+        }
+    }
+
+    /**
      * Lists all skills in {@code skillsDir} with name and first line of description.
      *
-     * @param skillsDir directory containing {@code *.yaml} skill files
-     * @return all skill matches with score 0 (unranked), empty list if dir absent
+     * @param skillsDir skills directory (flat YAML files and/or {@code <name>/SKILL.md})
+     * @return all skills with score 0 (unranked), one per name, sorted by name; empty list if dir absent
      */
     public static List<SkillMatch> list(Path skillsDir) {
         if (skillsDir == null || !Files.isDirectory(skillsDir)) {
             return List.of();
         }
 
-        List<SkillMatch> results = new ArrayList<>();
-
-        try (Stream<Path> paths = Files.list(skillsDir)) {
-            paths.filter(p -> p.toString().endsWith(".yaml") || p.toString().endsWith(".yml"))
-                    .sorted()
-                    .forEach(file -> {
-                        SkillMatch m = parseSkillMeta(file);
-                        if (m != null) results.add(m);
-                    });
-        } catch (IOException e) {
-            // Best-effort
+        // One entry per skill name; SKILL.md wins over a flat YAML file of the same name.
+        Map<String, SkillMatch> byName = new TreeMap<>();
+        for (Path file : skillFiles(skillsDir)) {
+            SkillMatch m = parseSkillMeta(file);
+            if (m != null && (!byName.containsKey(m.skillName()) || isSkillMd(file))) {
+                byName.put(m.skillName(), m);
+            }
         }
-
-        return results;
+        return new ArrayList<>(byName.values());
     }
 
     /**
      * Counts immediate subdirectories of {@code skillsDir} containing a
-     * {@code SKILL.md} file — Claude Code's native skill format. {@link #match}
-     * and {@link #list} only read flat {@code *.yaml}/{@code *.yml} files
-     * directly inside {@code skillsDir}, so skills in this format are never
-     * indexed; callers use this count to warn instead of failing silently.
+     * {@code SKILL.md} file — Claude Code's native skill format, which
+     * {@link #match} and {@link #list} read alongside flat YAML files.
      *
      * @param skillsDir directory to check
      * @return number of subdirectory-format skills found; 0 if dir absent
@@ -166,19 +167,22 @@ public class SkillMatcher {
 
     @SuppressWarnings("unchecked")
     private static SkillMatch scoreFile(Path file, Set<String> queryTerms) {
-        Map<String, Object> data = parseYaml(file);
+        Map<String, Object> data = parseSkill(file);
         if (data == null) return null;
 
         String name = str(data, "name");
         if (name == null || name.isBlank()) {
-            name = file.getFileName().toString().replaceAll("\\.ya?ml$", "");
+            name = defaultName(file);
         }
         String description = str(data, "description");
         String instructions = str(data, "instructions");
 
-        // trigger_phrases
+        // trigger_phrases (top level, or under metadata: in SKILL.md front matter)
         List<String> triggers = new ArrayList<>();
         Object tp = data.get("trigger_phrases");
+        if (tp == null && data.get("metadata") instanceof Map<?, ?> meta) {
+            tp = meta.get("trigger_phrases");
+        }
         if (tp instanceof List<?> tpList) {
             for (Object item : tpList) {
                 if (item instanceof String s) triggers.add(s.toLowerCase());
@@ -229,17 +233,66 @@ public class SkillMatcher {
 
     @SuppressWarnings("unchecked")
     private static SkillMatch parseSkillMeta(Path file) {
-        Map<String, Object> data = parseYaml(file);
+        Map<String, Object> data = parseSkill(file);
         if (data == null) return null;
 
         String name = str(data, "name");
         if (name == null || name.isBlank()) {
-            name = file.getFileName().toString().replaceAll("\\.ya?ml$", "");
+            name = defaultName(file);
         }
         String description = str(data, "description");
         String firstLine = description != null ? description : name;
 
         return new SkillMatch(name, file, 0, List.of(), firstLine);
+    }
+
+    private static final String SKILL_MD = "SKILL.md";
+
+    private static boolean isFlatYaml(Path p) {
+        String n = p.getFileName().toString();
+        return (n.endsWith(".yaml") || n.endsWith(".yml")) && Files.isRegularFile(p);
+    }
+
+    private static boolean isSkillMd(Path p) {
+        return SKILL_MD.equals(p.getFileName().toString());
+    }
+
+    /** Skill name when none is declared: the directory name for SKILL.md, else the file stem. */
+    private static String defaultName(Path file) {
+        if (isSkillMd(file) && file.getParent() != null) {
+            return file.getParent().getFileName().toString();
+        }
+        return file.getFileName().toString().replaceAll("\\.ya?ml$", "");
+    }
+
+    private static Map<String, Object> parseSkill(Path file) {
+        return isSkillMd(file) ? parseSkillMd(file) : parseYaml(file);
+    }
+
+    /**
+     * Reads a {@code SKILL.md}: the YAML front matter between the leading {@code ---}
+     * lines, plus the markdown body as {@code instructions} unless the front matter sets it.
+     * Returns null when there is no terminated front matter.
+     */
+    @SuppressWarnings("unchecked")
+    private static Map<String, Object> parseSkillMd(Path file) {
+        try {
+            List<String> lines = Files.readAllLines(file);
+            if (lines.isEmpty() || !lines.get(0).strip().equals("---")) return null;
+            int end = -1;
+            for (int i = 1; i < lines.size(); i++) {
+                if (lines.get(i).strip().equals("---")) { end = i; break; }
+            }
+            if (end < 0) return null;
+            Object parsed = new Yaml().load(String.join("\n", lines.subList(1, end)));
+            Map<String, Object> data = parsed instanceof Map<?, ?> m
+                    ? new LinkedHashMap<>((Map<String, Object>) m) : new LinkedHashMap<>();
+            data.putIfAbsent("instructions", String.join("\n", lines.subList(end + 1, lines.size())));
+            return data;
+        } catch (Exception ignored) {
+            // Malformed front matter or IO error — skip file
+            return null;
+        }
     }
 
     @SuppressWarnings("unchecked")
