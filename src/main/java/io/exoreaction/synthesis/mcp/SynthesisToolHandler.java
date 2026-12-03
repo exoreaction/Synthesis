@@ -233,6 +233,13 @@ public class SynthesisToolHandler {
         if (matchLines < 0) matchLines = 0;
         if (matchLines > 20) matchLines = 20;
 
+        String sort = params.has("sort") && !params.get("sort").isNull()
+                ? params.get("sort").asText("relevance") : "relevance";
+        if (!sort.equals("relevance") && !sort.equals("date_asc") && !sort.equals("date_desc")) {
+            throw new McpToolException(JsonRpcMessage.INVALID_PARAMS,
+                    "sort must be one of: relevance, date_asc, date_desc");
+        }
+
         // --- KCP temporal parameters ---
         String asOf = params.has("as_of") && !params.get("as_of").isNull()
                 ? params.get("as_of").asText() : null;
@@ -259,8 +266,8 @@ public class SynthesisToolHandler {
 
         // Multi-workspace search
         if (multiWorkspaceMode && !hasExplicitWorkspace(params)) {
-            return handleMultiWorkspaceSearch(query, fileType, subWorkspace, limit, previewLength, matchLines,
-                    startTime);
+            return sortByDate(handleMultiWorkspaceSearch(query, fileType, subWorkspace, limit, previewLength,
+                    matchLines, startTime), sort);
         }
 
         // Single workspace search (original behavior)
@@ -315,7 +322,7 @@ public class SynthesisToolHandler {
                 enrichWithKcpTemporal(response, workspacePath.toString(), effectiveAsOf, includeAllTemporal);
             }
 
-            return response;
+            return sortByDate(response, sort);
         } catch (Exception e) {
             long elapsedMs = (System.nanoTime() - startTime) / 1_000_000;
 
@@ -641,9 +648,39 @@ public class SynthesisToolHandler {
         if (result.subWorkspace() != null) {
             metadata.put("subWorkspace", result.subWorkspace());
         }
+        Map<String, String> frontMatter = FrontMatterReader.read(result.path(), result.fileType());
+        if (!frontMatter.isEmpty()) {
+            ObjectNode fm = mapper.createObjectNode();
+            frontMatter.forEach(fm::put);
+            metadata.set("frontMatter", fm);
+            FrontMatterReader.date(frontMatter).ifPresent(d -> metadata.put("date", d));
+        }
         item.set("metadata", metadata);
 
         return item;
+    }
+
+    /**
+     * Re-orders {@code response.results} by {@code metadata.date} (from front matter) for
+     * {@code date_asc}/{@code date_desc}; results without a date keep their relevance order
+     * after the dated ones. {@code relevance} returns the response unchanged.
+     */
+    ObjectNode sortByDate(ObjectNode response, String sort) {
+        if ("relevance".equals(sort) || !(response.get("results") instanceof ArrayNode results)) {
+            return response;
+        }
+        boolean desc = "date_desc".equals(sort);
+        List<JsonNode> dated = new ArrayList<>();
+        List<JsonNode> undated = new ArrayList<>();
+        results.forEach(r -> (r.path("metadata").hasNonNull("date") ? dated : undated).add(r));
+        Comparator<JsonNode> byDate = Comparator.comparing(r -> r.path("metadata").path("date").asText());
+        dated.sort(desc ? byDate.reversed() : byDate);
+        ArrayNode sorted = mapper.createArrayNode();
+        dated.forEach(sorted::add);
+        undated.forEach(sorted::add);
+        response.set("results", sorted);
+        response.put("sort", sort);
+        return response;
     }
 
     /**
