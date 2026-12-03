@@ -1219,7 +1219,7 @@ public class SynthesisToolHandler {
             Optional<AiClient> clientOpt = AiClient.create(config.getAi());
             if (clientOpt.isEmpty()) {
                 throw new McpToolException(JsonRpcMessage.INTERNAL_ERROR,
-                        "AI not configured. Set " + AiProvider.forConfig(config.getAi()).apiKeyName()
+                        "AI not configured. Set " + AiProvider.forConfig(config.getAi()).credentialHint()
                                 + " environment variable.");
             }
 
@@ -1562,7 +1562,7 @@ public class SynthesisToolHandler {
             Optional<AiClient> clientOpt = AiClient.create(config.getAi());
             if (clientOpt.isEmpty()) {
                 throw new McpToolException(JsonRpcMessage.INTERNAL_ERROR,
-                        "AI not configured. Set " + AiProvider.forConfig(config.getAi()).apiKeyName()
+                        "AI not configured. Set " + AiProvider.forConfig(config.getAi()).credentialHint()
                                 + " environment variable.");
             }
 
@@ -3736,7 +3736,7 @@ public class SynthesisToolHandler {
         ArrayNode suggestedTools = mapper.createArrayNode();
         suggestedTools.add("search");
         suggestedTools.add("relate");
-        if (AiProvider.anyKeyAvailable()) suggestedTools.add("ask");
+        if (AiProvider.anyAvailable(workspacePath)) suggestedTools.add("ask");
         boolean architectureTask = !task.isBlank() &&
                 (task.contains("architecture") || task.contains("refactor")
                         || task.contains("depend") || task.contains("graph"));

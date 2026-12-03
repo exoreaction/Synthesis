@@ -224,7 +224,7 @@ public class SummaryCommand implements Callable<Integer> {
                         if ("terminal".equalsIgnoreCase(format) && outputFile == null) {
                             AnsiOutput.printWarning("AI not configured. Showing metrics-only summary.");
                             AnsiOutput.printInfo("To enable AI: set ai.enabled=true and "
-                                    + AiProvider.forConfig(config.getAi()).apiKeyName());
+                                    + AiProvider.forConfig(config.getAi()).credentialHint());
                             System.err.println();
                         }
                     }

@@ -99,7 +99,7 @@ public class PerspectivesCommand implements Callable<Integer> {
             Optional<AiClient> clientOpt = AiClient.create(config.getAi());
             if (clientOpt.isEmpty()) {
                 AnsiOutput.printError("AI not configured. Set ai.enabled=true and "
-                        + AiProvider.forConfig(config.getAi()).apiKeyName() + ".");
+                        + AiProvider.forConfig(config.getAi()).credentialHint() + ".");
                 AnsiOutput.printInfo("The 'perspectives' command requires AI to generate analysis.");
                 return 1;
             }

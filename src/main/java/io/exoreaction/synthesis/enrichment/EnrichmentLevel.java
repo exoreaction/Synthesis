@@ -2,6 +2,7 @@ package io.exoreaction.synthesis.enrichment;
 
 import io.exoreaction.synthesis.SynthesisApp;
 import io.exoreaction.synthesis.ai.AiProvider;
+import io.exoreaction.synthesis.config.SynthesisConfig;
 
 /**
  * Enrichment capability tiers for companion file generation.
@@ -65,7 +66,7 @@ public enum EnrichmentLevel {
      * <p>Checks in order:
      * <ol>
      *   <li>Air-gapped mode? -> BASIC</li>
-     *   <li>Any AI provider API key available? -> AI</li>
+     *   <li>Any AI provider available (API key, or the configured {@code cli} command)? -> AI</li>
      *   <li>Local tools available? -> LOCAL</li>
      *   <li>Otherwise -> BASIC</li>
      * </ol>
@@ -73,12 +74,22 @@ public enum EnrichmentLevel {
      * @return the highest enrichment level available in the current environment
      */
     public static EnrichmentLevel maxAvailable() {
+        return maxAvailable(null);
+    }
+
+    /**
+     * Same as {@link #maxAvailable()}, but also treats the configured provider as available
+     * when it needs no API key (provider {@code cli}).
+     *
+     * @param aiConfig the workspace AI configuration, or null to check API keys only
+     * @return the highest enrichment level available in the current environment
+     */
+    public static EnrichmentLevel maxAvailable(SynthesisConfig.AiConfig aiConfig) {
         if (SynthesisApp.isAirGapped()) {
             return BASIC;
         }
 
-        // Check if any AI provider API key is available (env var or credential store)
-        if (AiProvider.anyKeyAvailable()) {
+        if (AiProvider.anyAvailable(aiConfig)) {
             return AI;
         }
 

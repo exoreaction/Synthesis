@@ -206,10 +206,10 @@ public class EnrichCommand implements Callable<Integer> {
                     case "basic" -> EnrichmentLevel.BASIC;
                     case "local" -> EnrichmentLevel.LOCAL;
                     case "ai" -> EnrichmentLevel.AI;
-                    default -> EnrichmentLevel.maxAvailable();
+                    default -> EnrichmentLevel.maxAvailable(config.getAi());
                 };
             } else {
-                level = EnrichmentLevel.maxAvailable();
+                level = EnrichmentLevel.maxAvailable(config.getAi());
             }
 
             AnsiOutput.printInfo("Enrichment level: " + level.name());

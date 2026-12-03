@@ -148,7 +148,7 @@ public class SynthesisConfig {
      */
     public static class AiConfig {
         private boolean enabled = false;
-        /** Provider: "anthropic" (default), "openai", or "deepseek" (OpenAI-compatible). */
+        /** Provider: "anthropic" (default), "openai", "deepseek" (OpenAI-compatible), or "cli". */
         private String provider = "anthropic";
         /** Endpoint override for OpenAI-compatible servers (null = provider default). */
         private String endpoint = null;
@@ -158,6 +158,12 @@ public class SynthesisConfig {
         private boolean contentSummary = false;
         private int maxTokens = 1024;
         private VisionConfig vision = new VisionConfig();
+        /** Provider "cli": argv of the AI CLI; the prompt is written to stdin. */
+        private List<String> command = List.of();
+        /** Provider "cli": seconds before the CLI process is killed. */
+        private int timeoutSeconds = 300;
+        /** Provider "cli": working directory of the CLI process (default: neutral temp dir). */
+        private String workingDirectory;
 
         public boolean isEnabled() { return enabled; }
         public void setEnabled(boolean enabled) { this.enabled = enabled; }
@@ -187,6 +193,15 @@ public class SynthesisConfig {
 
         public VisionConfig getVision() { return vision; }
         public void setVision(VisionConfig vision) { this.vision = vision; }
+
+        public List<String> getCommand() { return command; }
+        public void setCommand(List<String> command) { this.command = command != null ? command : List.of(); }
+
+        public int getTimeoutSeconds() { return timeoutSeconds; }
+        public void setTimeoutSeconds(int timeoutSeconds) { this.timeoutSeconds = timeoutSeconds; }
+
+        public String getWorkingDirectory() { return workingDirectory; }
+        public void setWorkingDirectory(String workingDirectory) { this.workingDirectory = workingDirectory; }
     }
 
     /**
