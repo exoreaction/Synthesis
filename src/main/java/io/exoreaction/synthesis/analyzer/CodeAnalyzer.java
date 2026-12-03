@@ -23,7 +23,19 @@ import java.util.regex.Pattern;
  */
 public class CodeAnalyzer implements FileAnalyzer {
 
-    private static final int CONTENT_PREVIEW_LIMIT = 10240; // 10 KB
+    private final int contentPreviewLimit;
+
+    public CodeAnalyzer() {
+        this(AnalyzerRegistry.DEFAULT_CONTENT_PREVIEW_BYTES);
+    }
+
+    /**
+     * @param contentPreviewLimit characters of file content kept as the content preview,
+     *                            which is what the full-text index searches
+     */
+    public CodeAnalyzer(int contentPreviewLimit) {
+        this.contentPreviewLimit = contentPreviewLimit;
+    }
 
     // Common import/require patterns
     private static final Pattern JAVA_IMPORT = Pattern.compile("^import\\s+([\\w.]+);", Pattern.MULTILINE);
@@ -154,8 +166,8 @@ public class CodeAnalyzer implements FileAnalyzer {
         if (!frameworks.isEmpty()) metrics.put("frameworks", new ArrayList<>(frameworks));
 
         // Content preview
-        String preview = content.length() > CONTENT_PREVIEW_LIMIT
-                ? content.substring(0, CONTENT_PREVIEW_LIMIT)
+        String preview = content.length() > contentPreviewLimit
+                ? content.substring(0, contentPreviewLimit)
                 : content;
 
         return AnalysisResult.builder()

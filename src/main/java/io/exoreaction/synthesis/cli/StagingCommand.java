@@ -799,7 +799,7 @@ public class StagingCommand implements Callable<Integer> {
             }
 
             CompanionFileGenerator generator = new CompanionFileGenerator(level, false, aiClient);
-            AnalyzerRegistry analyzers = new AnalyzerRegistry();
+            AnalyzerRegistry analyzers = AnalyzerRegistry.forConfig(config);
             int enriched = 0;
 
             System.out.println();

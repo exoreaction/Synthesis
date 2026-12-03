@@ -502,7 +502,7 @@ public class InitCommand implements Callable<Integer> {
             return 0;
         }
 
-        AnalyzerRegistry analyzers = new AnalyzerRegistry();
+        AnalyzerRegistry analyzers = AnalyzerRegistry.forConfig(config);
         FileIndexer fileIndexer = new FileIndexer();
         SubWorkspaceResolver subWsResolver = new SubWorkspaceResolver(config);
 

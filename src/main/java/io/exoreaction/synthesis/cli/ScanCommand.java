@@ -139,7 +139,7 @@ public class ScanCommand implements Callable<Integer> {
             AnsiOutput.printInfo("Phase 2: Analyzing files and building index...");
 
             // Phase 2: Analyze and index
-            AnalyzerRegistry analyzers = new AnalyzerRegistry();
+            AnalyzerRegistry analyzers = AnalyzerRegistry.forConfig(config);
             FileIndexer fileIndexer = new FileIndexer();
 
             // Initialize sub-workspace resolver
