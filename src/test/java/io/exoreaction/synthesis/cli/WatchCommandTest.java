@@ -82,6 +82,52 @@ class WatchCommandTest {
         }
     }
 
+    /** Drives the real loop with hand-made events, so the call to registerNewDirectory is covered too. */
+    @Test
+    void watchLoopRegistersOnlyDirectoriesThatAreNotExcluded() throws Exception {
+        for (String d : new String[]{"worktrees", "target", "src"}) {
+            Files.createDirectories(tempDir.resolve(d));
+        }
+        WorkspaceManager workspace = new WorkspaceManager(tempDir);
+        workspace.init("test", "general");
+        SynthesisConfig config = new SynthesisConfig();
+        config.getScan().setExcludePatterns(java.util.List.of("worktrees/**"));
+
+        java.util.List<String> registered = new java.util.ArrayList<>();
+        WatchCommand cmd = new WatchCommand() {
+            @Override
+            void register(Path dir, WatchService ws) {
+                registered.add(dir.getFileName().toString());
+            }
+        };
+        WatchKey created = new WatchKey() {
+            @Override public boolean isValid() { return true; }
+            @Override public java.util.List<WatchEvent<?>> pollEvents() {
+                java.util.List<WatchEvent<?>> events = new java.util.ArrayList<>();
+                for (String d : new String[]{"worktrees", "target", "src"}) {
+                    events.add(new WatchEvent<Path>() {
+                        @Override public Kind<Path> kind() { return ENTRY_CREATE; }
+                        @Override public int count() { return 1; }
+                        @Override public Path context() { return Path.of(d); }
+                    });
+                }
+                return events;
+            }
+            @Override public boolean reset() { return true; }
+            @Override public void cancel() { }
+            @Override public Watchable watchable() { return tempDir; }
+        };
+        WatchService once = new WatchService() {
+            @Override public WatchKey poll() { cmd.stop(); return created; }
+            @Override public WatchKey poll(long timeout, java.util.concurrent.TimeUnit unit) { return poll(); }
+            @Override public WatchKey take() { return poll(); }
+            @Override public void close() { }
+        };
+        cmd.watchLoop(once, workspace, config, tempDir);
+
+        assertEquals(java.util.List.of("src"), registered);
+    }
+
     @Test
     void processChangesHandlesFileCreation() throws IOException {
         // Initialize workspace
