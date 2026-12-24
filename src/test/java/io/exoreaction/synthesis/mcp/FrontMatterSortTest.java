@@ -121,6 +121,13 @@ class FrontMatterSortTest {
     }
 
     @Test
+    void commentsAreNotPartOfPlainValues() throws Exception {
+        Path p = tempDir.resolve("comments.md");
+        Files.writeString(p, "---\nstate: open # triage\nissue: a#42\ntitle: >- # folded\n  text\nnone: # nothing\n---\n");
+        assertEquals(Map.of("state", "open", "issue", "a#42"), FrontMatterReader.read(p, "MARKDOWN"));
+    }
+
+    @Test
     void handleSearch_appliesTheSort() throws Exception {
         var workspace = new io.exoreaction.synthesis.core.WorkspaceManager(tempDir);
         workspace.init("test", "general");
@@ -139,7 +146,14 @@ class FrontMatterSortTest {
             ObjectNode params = mapper.createObjectNode();
             params.put("query", "slice");
             params.put("sort", expected.getKey());
-            assertEquals(expected.getValue(), names(handler.handleSearch(params)), expected.getKey());
+            JsonNode response = handler.handleSearch(params);
+            assertEquals(expected.getValue(), names(response), expected.getKey());
+            JsonNode metadata = response.get("results").get(0).get("metadata");
+            assertTrue(metadata.has("date"), "the date is always returned");
+            assertFalse(metadata.has("frontMatter"), "front matter only on request");
+            params.put("frontMatter", true);
+            assertEquals("open", handler.handleSearch(params).get("results").get(0)
+                    .at("/metadata/frontMatter/state").asText());
         }
     }
 

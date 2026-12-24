@@ -257,6 +257,8 @@ public class SynthesisToolHandler {
                     "sort must be one of: relevance, date_asc, date_desc");
         }
 
+        boolean frontMatter = params.has("frontMatter") && params.get("frontMatter").asBoolean(false);
+
         // --- KCP temporal parameters ---
         String asOf = params.has("as_of") && !params.get("as_of").isNull()
                 ? params.get("as_of").asText() : null;
@@ -283,8 +285,9 @@ public class SynthesisToolHandler {
 
         // Multi-workspace search
         if (multiWorkspaceMode && !hasExplicitWorkspace(params)) {
-            return sortByDate(handleMultiWorkspaceSearch(query, fileType, subWorkspace, limit, previewLength,
-                    matchLines, startTime), sort);
+            ObjectNode response = handleMultiWorkspaceSearch(query, fileType, subWorkspace, limit, previewLength,
+                    matchLines, startTime);
+            return sortByDate(frontMatter ? response : withoutFrontMatter(response), sort);
         }
 
         // Single workspace search (original behavior)
@@ -339,7 +342,7 @@ public class SynthesisToolHandler {
                 enrichWithKcpTemporal(response, workspacePath.toString(), effectiveAsOf, includeAllTemporal);
             }
 
-            return sortByDate(response, sort);
+            return sortByDate(frontMatter ? response : withoutFrontMatter(response), sort);
         } catch (Exception e) {
             long elapsedMs = (System.nanoTime() - startTime) / 1_000_000;
 
@@ -675,6 +678,14 @@ public class SynthesisToolHandler {
         item.set("metadata", metadata);
 
         return item;
+    }
+
+    /** Drops {@code metadata.frontMatter}, which callers must ask for; {@code metadata.date} stays. */
+    private static ObjectNode withoutFrontMatter(ObjectNode response) {
+        for (JsonNode result : response.path("results")) {
+            if (result.get("metadata") instanceof ObjectNode metadata) metadata.remove("frontMatter");
+        }
+        return response;
     }
 
     /**

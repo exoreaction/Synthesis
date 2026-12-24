@@ -19,7 +19,8 @@ import java.util.regex.Pattern;
  * <p>Exported issues, PRs, ADRs and meeting notes usually carry {@code created},
  * {@code state} or {@code date} in front matter. The index does not keep those fields,
  * so a search hit cannot say when a document is from. Only {@code key: value} lines
- * at the top level are read; lists, nested maps and multi-line values are skipped.
+ * at the top level are read; lists, nested maps and multi-line values are skipped, and
+ * front matter longer than {@link #MAX_LINES} lines is not read at all.
  */
 final class FrontMatterReader {
 
@@ -55,6 +56,8 @@ final class FrontMatterReader {
                 Matcher m = KEY_VALUE.matcher(line);
                 if (!m.matches() || out.size() >= MAX_KEYS) continue;
                 String value = m.group(2).strip();
+                boolean quoted = value.startsWith("\"") || value.startsWith("'");
+                if (!quoted) value = value.replaceFirst("(^|\\s+)#.*$", "");
                 if (value.isEmpty() || value.startsWith("[") || value.startsWith("{")
                         || value.matches("[|>][+-]?\\d?[+-]?")) {
                     continue;

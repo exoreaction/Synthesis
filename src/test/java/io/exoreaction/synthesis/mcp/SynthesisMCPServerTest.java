@@ -305,4 +305,11 @@ class SynthesisMCPServerTest {
         Files.writeString(synthesisDir.resolve("config.yaml"),
                 "name: test-workspace\ntype: general\n");
     }
+
+    @Test
+    void searchSchemaOffersSortAndFrontMatter() throws Exception {
+        JsonNode properties = findToolDefinition("search").at("/inputSchema/properties");
+        assertEquals(3, properties.at("/sort/enum").size());
+        assertEquals("boolean", properties.at("/frontMatter/type").asText());
+    }
 }

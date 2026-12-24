@@ -1027,9 +1027,18 @@ public class SynthesisMCPServer {
         sort.put("description",
                 "Order of the returned results. date_asc/date_desc re-orders the hits by the date in " +
                 "their markdown front matter (created, date, created_at or updated; shown as " +
-                "metadata.date, with the scalar keys in metadata.frontMatter); undated hits follow " +
-                "in relevance order. Use date_asc with a higher limit to build a timeline of a topic.");
+                "metadata.date); undated hits follow in relevance order. This does not find the newest " +
+                "or oldest document: it only re-orders the top 'limit' relevance hits, so raise limit " +
+                "to build a timeline of a topic.");
         properties.set("sort", sort);
+
+        ObjectNode frontMatter = mapper.createObjectNode();
+        frontMatter.put("type", "boolean");
+        frontMatter.put("default", false);
+        frontMatter.put("description",
+                "Also return the scalar front matter keys of markdown hits (state, type, title, ...) as " +
+                "metadata.frontMatter. Makes the response larger. metadata.date is returned either way.");
+        properties.set("frontMatter", frontMatter);
 
         ObjectNode subWorkspace = mapper.createObjectNode();
         subWorkspace.put("type", "string");
