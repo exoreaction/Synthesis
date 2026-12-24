@@ -1109,7 +1109,7 @@ ai:
   readmeGeneration: true
   contentSummary: false
   maxTokens: 1024
-  contextBytesPerFile: 4096     # ask: bytes of each matched file sent to the model; the prompt grows by this times the number of files
+  contextBytesPerFile: 4096     # ask: bytes of each matched file sent to the model; the prompt grows by this times the number of files; --ground still checks only the start of each file
 ```
 
 **Customize for your project:**
