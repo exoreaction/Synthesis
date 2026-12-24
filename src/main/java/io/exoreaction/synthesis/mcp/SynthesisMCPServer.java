@@ -1016,6 +1016,21 @@ public class SynthesisMCPServer {
                 "Use the line numbers to cite or open the file at the right place.");
         properties.set("matchLines", matchLines);
 
+        ObjectNode sort = mapper.createObjectNode();
+        sort.put("type", "string");
+        ArrayNode sortValues = mapper.createArrayNode();
+        sortValues.add("relevance");
+        sortValues.add("date_asc");
+        sortValues.add("date_desc");
+        sort.set("enum", sortValues);
+        sort.put("default", "relevance");
+        sort.put("description",
+                "Order of the returned results. date_asc/date_desc re-orders the hits by the date in " +
+                "their markdown front matter (created, date, created_at or updated; shown as " +
+                "metadata.date, with the scalar keys in metadata.frontMatter); undated hits follow " +
+                "in relevance order. Use date_asc with a higher limit to build a timeline of a topic.");
+        properties.set("sort", sort);
+
         ObjectNode subWorkspace = mapper.createObjectNode();
         subWorkspace.put("type", "string");
         subWorkspace.put("description", "Filter results by a logical sub-workspace tag configured in " +
