@@ -200,7 +200,11 @@ Search across all file types (code, docs, videos, PDFs, configs) with Apache Luc
 | `limit` | number | No | `20` | Max results (1-200) |
 | `previewLength` | number | No | `300` | Snippet length in characters (100-3000). Increase to 1000-2000 to reduce follow-up reads. Excerpt is centred on the matching section. |
 | `subWorkspace` | string | No | -- | Scope to a named sub-workspace (e.g., `eXOReaction`, `Cantara`) |
+| `sort` | string | No | `relevance` | `date_asc` or `date_desc` re-orders the returned hits by their front matter date. It does not find the newest or oldest document, only re-orders the top `limit` relevance hits: raise `limit` for a longer timeline. |
+| `frontMatter` | boolean | No | `false` | Also return the scalar front matter keys of markdown hits as `metadata.frontMatter`. Makes the response larger. |
 | `workspace` | string | No | server default | Override workspace path |
+
+Markdown hits carry `metadata.date` when their front matter has an ISO date (`yyyy-MM-dd`) in `created`, `date`, `created_at` or `updated`. Keys are case-sensitive, and front matter longer than 60 lines is not read.
 
 **Lucene Query Syntax:**
 
