@@ -32,7 +32,7 @@ class AskCommandTest {
         );
 
         AskCommand cmd = new AskCommand();
-        String context = cmd.buildContext(List.of(result), tempDir);
+        String context = cmd.buildContext(List.of(result), tempDir, 4096);
 
         assertTrue(context.contains("Main.java"), "Context should include file path");
         assertTrue(context.contains("Java"), "Context should include language");
@@ -56,7 +56,7 @@ class AskCommandTest {
         );
 
         AskCommand cmd = new AskCommand();
-        String context = cmd.buildContext(List.of(r1, r2), tempDir);
+        String context = cmd.buildContext(List.of(r1, r2), tempDir, 4096);
 
         assertTrue(context.contains("A.java"), "Should include first file");
         assertTrue(context.contains("B.java"), "Should include second file");
@@ -72,7 +72,7 @@ class AskCommandTest {
         );
 
         AskCommand cmd = new AskCommand();
-        String context = cmd.buildContext(List.of(result), tempDir);
+        String context = cmd.buildContext(List.of(result), tempDir, 4096);
 
         assertTrue(context.contains("nonexistent.txt"), "Should still include file path");
         assertTrue(context.contains("not readable"), "Should indicate file not readable");
@@ -89,7 +89,7 @@ class AskCommandTest {
         );
 
         AskCommand cmd = new AskCommand();
-        String context = cmd.buildContext(List.of(result), tempDir);
+        String context = cmd.buildContext(List.of(result), tempDir, 4096);
 
         assertTrue(context.contains("Application configuration file"),
                 "Context should include the file summary");
@@ -111,7 +111,7 @@ class AskCommandTest {
         );
 
         AskCommand cmd = new AskCommand();
-        String context = cmd.buildContext(List.of(result), tempDir);
+        String context = cmd.buildContext(List.of(result), tempDir, 4096);
 
         // Context should be truncated (not full file content)
         assertTrue(context.length() < content.length(),
@@ -119,9 +119,37 @@ class AskCommandTest {
     }
 
     @Test
+    void buildContextUsesConfiguredBytesPerFile() throws IOException {
+        Path file = tempDir.resolve("long.md");
+        Files.writeString(file, "a".repeat(6000) + "\nTAIL-MARKER\n");
+        SearchResult result = new SearchResult(
+                file, "long.md", 1.0f, "long.md",
+                "MARKDOWN", null, "", "", "", Files.size(file)
+        );
+
+        AskCommand cmd = new AskCommand();
+        assertFalse(cmd.buildContext(List.of(result), tempDir, 4096).contains("TAIL-MARKER"),
+                "default 4096 bytes must cut the tail");
+
+        assertTrue(cmd.buildContext(List.of(result), tempDir, 4096).contains("[TRUNCATED: first 4096 of 6013 bytes shown"),
+                "a cut file must be marked as truncated");
+
+        String full = cmd.buildContext(List.of(result), tempDir, 8192);
+        assertTrue(full.contains("TAIL-MARKER"), "8192 bytes must include the tail");
+        assertFalse(full.contains("[TRUNCATED"), "a complete file must not be marked");
+    }
+
+    @Test
+    void truncationNoteIsOnlyForTextThatWasCut() throws IOException {
+        Path image = tempDir.resolve("logo.png");
+        Files.write(image, new byte[5000]);
+        assertEquals("", io.exoreaction.synthesis.util.FileUtils.truncationNote(image, 4096));
+    }
+
+    @Test
     void buildContextHandlesEmptyResultList() {
         AskCommand cmd = new AskCommand();
-        String context = cmd.buildContext(List.of(), tempDir);
+        String context = cmd.buildContext(List.of(), tempDir, 4096);
 
         assertNotNull(context, "Context should not be null for empty list");
     }

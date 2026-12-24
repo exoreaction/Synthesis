@@ -115,6 +115,24 @@ class ConfigLoaderTest {
     }
 
     @Test
+    void aiContextBytesPerFileDefaultsAndRoundTrips() throws IOException {
+        assertEquals(4096, ConfigLoader.load(tempDir).getAi().getContextBytesPerFile());
+
+        Files.writeString(tempDir.resolve("synthesis-config.yaml"), """
+                ai:
+                  contextBytesPerFile: 16384
+                """);
+        assertEquals(16384, ConfigLoader.load(tempDir).getAi().getContextBytesPerFile());
+    }
+
+    @Test
+    void aiContextBytesPerFileNonPositiveFallsBackToDefault() {
+        SynthesisConfig.AiConfig ai = new SynthesisConfig.AiConfig();
+        ai.setContextBytesPerFile(0);
+        assertEquals(4096, ai.getContextBytesPerFile());
+    }
+
+    @Test
     void aiConfigWithoutProviderDefaultsToAnthropic() throws IOException {
         Files.writeString(tempDir.resolve("synthesis-config.yaml"), """
                 ai:

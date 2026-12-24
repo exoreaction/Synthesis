@@ -183,6 +183,7 @@ public final class ConfigLoader {
                   readmeGeneration: true
                   contentSummary: false
                   maxTokens: 1024
+                  # contextBytesPerFile: 4096  # ask: bytes of each matched file sent as context
                 """);
 
         return sb.toString();
