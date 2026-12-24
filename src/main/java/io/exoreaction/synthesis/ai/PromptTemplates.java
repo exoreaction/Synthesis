@@ -125,6 +125,7 @@ public final class PromptTemplates {
             1. Answer the question based on the provided file context
             2. Cite specific files and line numbers when referencing code or content (e.g., "In PluginRegistry.java:L42")
             3. If the context doesn't contain enough information to fully answer, say so
+               Files marked [TRUNCATED] were cut off: if the answer could depend on the missing part, name the file and say so
             4. Be concise but thorough
             5. If the question is about code, explain the relevant patterns and architecture
             6. Use Markdown formatting for code snippets in your answer
@@ -161,6 +162,7 @@ public final class PromptTemplates {
             2. Cite specific files and line numbers when referencing code (e.g., "In PluginRegistry.java:L42")
             3. Reference past sessions where relevant (e.g., "In a previous session on 2026-01-15...")
             4. If the context doesn't contain enough information to fully answer, say so
+               Files marked [TRUNCATED] were cut off: if the answer could depend on the missing part, name the file and say so
             5. Be concise but thorough
             6. If the question is about code, explain the relevant patterns and architecture
             7. Use Markdown formatting for code snippets in your answer

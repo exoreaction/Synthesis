@@ -1248,8 +1248,9 @@ public class SynthesisToolHandler {
                 for (SearchResult result : results) {
                     if (Files.exists(result.path()) && Files.isReadable(result.path())) {
                         try {
+                            int maxBytes = config.getAi().getContextBytesPerFile();
                             String fileContent = io.exoreaction.synthesis.util.FileUtils.readPreview(
-                                    result.path(), io.exoreaction.synthesis.ai.Grounder.PIN_PREVIEW_BYTES);
+                                    result.path(), maxBytes);
                             context.append("\n--- ").append(result.relativePath()).append(" ---\n");
 
                             // Add line numbers
@@ -1257,11 +1258,15 @@ public class SynthesisToolHandler {
                             for (int i = 0; i < lines.length; i++) {
                                 context.append(String.format("L%d: %s%n", i + 1, lines[i]));
                             }
+                            context.append(io.exoreaction.synthesis.util.FileUtils.truncationNote(
+                                    result.path(), maxBytes));
 
                             citations.add(result.relativePath());
+                            // Grounding pins hash a fixed window, whatever the prompt limit is.
                             fileUnits.put(result.relativePath(),
-                                    io.exoreaction.synthesis.ai.Grounder.FileUnit.of(
-                                            result.relativePath(), fileContent));
+                                    io.exoreaction.synthesis.ai.Grounder.FileUnit.of(result.relativePath(),
+                                            io.exoreaction.synthesis.util.FileUtils.readPreview(result.path(),
+                                                    io.exoreaction.synthesis.ai.Grounder.PIN_PREVIEW_BYTES)));
                         } catch (Exception e) {
                             // Skip unreadable files
                         }

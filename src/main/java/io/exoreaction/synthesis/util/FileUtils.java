@@ -175,13 +175,20 @@ public final class FileUtils {
         if (isBinaryFile(path)) {
             return "";
         }
-        byte[] bytes = new byte[maxBytes];
-        int read;
+        byte[] bytes;
         try (InputStream is = Files.newInputStream(path)) {
-            read = is.read(bytes);
+            bytes = is.readNBytes(maxBytes);
         }
-        if (read <= 0) return "";
-        return new String(bytes, 0, read);
+        if (bytes.length == 0) return "";
+        return new String(bytes);
+    }
+
+    /** The line that tells a model a file was cut at {@code maxBytes}, or "" when it was not (or is binary, so nothing was shown). */
+    public static String truncationNote(Path path, int maxBytes) throws IOException {
+        if (isBinaryFile(path)) return "";
+        long size = Files.size(path);
+        return size <= maxBytes ? "" : String.format(
+                "[TRUNCATED: first %d of %d bytes shown; the rest of this file was not provided]%n", maxBytes, size);
     }
 
     /** Text-based file extensions that happen to be in media categories. */

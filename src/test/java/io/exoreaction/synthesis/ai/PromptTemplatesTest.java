@@ -76,4 +76,10 @@ class PromptTemplatesTest {
         assertTrue(PromptTemplates.CONTENT_SUMMARY.contains("Summarize"),
                 "Should contain summarize instruction");
     }
+
+    @Test
+    void askPromptsExplainTruncationMarker() {
+        assertTrue(PromptTemplates.buildAskPrompt("q", "c").contains("[TRUNCATED]"));
+        assertTrue(PromptTemplates.buildAskPrompt("q", "c", "s").contains("[TRUNCATED]"));
+    }
 }

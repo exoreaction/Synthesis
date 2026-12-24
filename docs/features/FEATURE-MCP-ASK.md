@@ -42,7 +42,7 @@ AI Agent (Claude Code / Cursor / Aider)
     +-----> SearchIndex.search(question, 8)
     |           -> top 8 relevant files
     |
-    +-----> Read file content (first 4KB each)
+    +-----> Read file content (first 4KB each by default, ai.contextBytesPerFile)
     |           -> numbered line content
     |
     +-----> PromptTemplates.buildAskPrompt()
@@ -139,7 +139,7 @@ JSON Response to AI Agent:
  * Steps:
  * 1. Parse question and parameters
  * 2. Search index for relevant files
- * 3. Read file content (first 4KB each)
+ * 3. Read file content (first 4KB each by default, ai.contextBytesPerFile)
  * 4. Build prompt with context
  * 5. Call Claude API
  * 6. Return structured response

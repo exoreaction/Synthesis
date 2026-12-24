@@ -164,6 +164,8 @@ public class SynthesisConfig {
         private int timeoutSeconds = 300;
         /** Provider "cli": working directory of the CLI process (default: neutral temp dir). */
         private String workingDirectory;
+        /** ask: bytes read from the start of each matched file into the prompt context. */
+        private int contextBytesPerFile = 4096;
 
         public boolean isEnabled() { return enabled; }
         public void setEnabled(boolean enabled) { this.enabled = enabled; }
@@ -202,6 +204,11 @@ public class SynthesisConfig {
 
         public String getWorkingDirectory() { return workingDirectory; }
         public void setWorkingDirectory(String workingDirectory) { this.workingDirectory = workingDirectory; }
+
+        public int getContextBytesPerFile() { return contextBytesPerFile; }
+        public void setContextBytesPerFile(int contextBytesPerFile) {
+            this.contextBytesPerFile = contextBytesPerFile > 0 ? contextBytesPerFile : 4096;
+        }
     }
 
     /**

@@ -187,7 +187,7 @@ public class AskCommand implements Callable<Integer> {
             }
 
             // Build context from file contents
-            String context = buildContext(results, workspaceRoot);
+            String context = buildContext(results, workspaceRoot, config.getAi().getContextBytesPerFile());
 
             // Enrich with session history (episodic memory)
             String sessionContext = buildSessionContext(question);
@@ -318,9 +318,9 @@ public class AskCommand implements Callable<Integer> {
         }
     }
 
-    String buildContext(List<SearchResult> results, Path workspaceRoot) {
+    /** @param maxBytesPerFile bytes of each matched file put into the prompt (ai.contextBytesPerFile) */
+    String buildContext(List<SearchResult> results, Path workspaceRoot, int maxBytesPerFile) {
         StringBuilder context = new StringBuilder();
-        int maxBytesPerFile = 4096;
 
         for (SearchResult result : results) {
             Path filePath = result.path();
@@ -343,6 +343,7 @@ public class AskCommand implements Callable<Integer> {
                         for (int i = 0; i < lines.length; i++) {
                             context.append(String.format("L%d: %s\n", i + 1, lines[i]));
                         }
+                        context.append(FileUtils.truncationNote(filePath, maxBytesPerFile));
                     }
                 } else {
                     context.append("(file not readable)\n");
@@ -505,7 +506,7 @@ public class AskCommand implements Callable<Integer> {
                     }
 
                     // Build context from files and conversation history
-                    String fileContext = buildContext(results, workspaceRoot);
+                    String fileContext = buildContext(results, workspaceRoot, config.getAi().getContextBytesPerFile());
                     String conversationContext = buildConversationContext(history);
 
                     // Generate prompt with conversation history
