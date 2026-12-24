@@ -5,6 +5,7 @@ import io.exoreaction.synthesis.analyzer.AnalysisResult;
 import io.exoreaction.synthesis.analyzer.AnalyzerRegistry;
 import io.exoreaction.synthesis.config.ConfigLoader;
 import io.exoreaction.synthesis.config.SynthesisConfig;
+import io.exoreaction.synthesis.core.DirectoryScanner;
 import io.exoreaction.synthesis.core.FileMetadata;
 import io.exoreaction.synthesis.core.SubWorkspaceResolver;
 import io.exoreaction.synthesis.core.WorkspaceManager;
@@ -555,24 +556,25 @@ public class WatchCommand implements Callable<Integer> {
     }
 
     /**
-     * Registers all directories in the workspace for watching.
-     * Walks the directory tree and registers each directory with the WatchService.
+     * Registers all directories in the workspace for watching, except those {@code scan} excludes.
+     * Where the JDK has no native watcher (macOS), every registered directory is polled, so an
+     * excluded tree costs CPU for as long as the watcher runs.
      */
     void registerDirectories(Path root, WatchService watchService,
                              SynthesisConfig.ScanConfig scanConfig) throws IOException {
-        Set<String> excludedDirs = Set.of(
-                ".git", "node_modules", "target", "build", "__pycache__",
-                ".venv", ".idea", ".vscode", ".synthesis", "dist", "out"
-        );
+        DirectoryScanner scanner = new DirectoryScanner(root, scanConfig, false);
 
         Files.walkFileTree(root, new SimpleFileVisitor<>() {
             @Override
             public FileVisitResult preVisitDirectory(Path dir, BasicFileAttributes attrs) throws IOException {
-                String dirName = dir.getFileName().toString();
-                if (excludedDirs.contains(dirName) && !dir.equals(root)) {
+                if (dir.equals(root)) {
+                    register(dir, watchService);
+                    return FileVisitResult.CONTINUE;
+                }
+                if (isUnwatched(dir, scanner)) {
                     return FileVisitResult.SKIP_SUBTREE;
                 }
-                dir.register(watchService, ENTRY_CREATE, ENTRY_MODIFY, ENTRY_DELETE);
+                register(dir, watchService);
                 return FileVisitResult.CONTINUE;
             }
 
@@ -583,6 +585,29 @@ public class WatchCommand implements Callable<Integer> {
         });
     }
 
+    /** Directories never watched, whatever the scan configuration says. */
+    private static final Set<String> UNWATCHED_NAMES = Set.of(
+            ".git", "node_modules", "target", "build", "__pycache__",
+            ".venv", ".idea", ".vscode", ".synthesis", "dist", "out"
+    );
+
+    /** One rule for startup and for directories created while watching. */
+    private static boolean isUnwatched(Path dir, DirectoryScanner scanner) {
+        return UNWATCHED_NAMES.contains(dir.getFileName().toString()) || scanner.isExcludedDirectory(dir);
+    }
+
+    /** Watches a directory created while the watcher runs, unless it is excluded. */
+    boolean registerNewDirectory(Path dir, WatchService watchService, DirectoryScanner scanner) throws IOException {
+        if (isUnwatched(dir, scanner)) return false;
+        register(dir, watchService);
+        return true;
+    }
+
+    /** Registers one directory; separate so tests can see which directories are watched. */
+    void register(Path dir, WatchService watchService) throws IOException {
+        dir.register(watchService, ENTRY_CREATE, ENTRY_MODIFY, ENTRY_DELETE);
+    }
+
     /**
      * Main watch loop. Polls for events and processes them.
      */
@@ -590,6 +615,7 @@ public class WatchCommand implements Callable<Integer> {
                    SynthesisConfig config, Path workspaceRoot) throws IOException, InterruptedException {
         AnalyzerRegistry analyzers = AnalyzerRegistry.forConfig(config);
         FileIndexer fileIndexer = new FileIndexer();
+        DirectoryScanner scanner = new DirectoryScanner(workspaceRoot, config.getScan(), false);
 
         // Batch changes for debouncing
         Map<Path, WatchEvent.Kind<?>> pendingChanges = new LinkedHashMap<>();
@@ -615,8 +641,7 @@ public class WatchCommand implements Callable<Integer> {
                         // If a new directory is created, register it
                         if (kind == ENTRY_CREATE) {
                             try {
-                                changed.register(watchService, ENTRY_CREATE, ENTRY_MODIFY, ENTRY_DELETE);
-                                if (verbose) {
+                                if (registerNewDirectory(changed, watchService, scanner) && verbose) {
                                     logEvent("DIR+", changed, workspaceRoot);
                                 }
                             } catch (IOException e) {

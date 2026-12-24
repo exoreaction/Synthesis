@@ -45,6 +45,44 @@ class WatchCommandTest {
     }
 
     @Test
+    void registerDirectoriesHonoursScanExcludes() throws IOException {
+        for (String d : new String[]{"src/deep", "worktrees/a/src", "docs/archive/old", "vendor/x"}) {
+            Files.createDirectories(tempDir.resolve(d));
+        }
+        Files.writeString(tempDir.resolve(".synthesisignore"), "vendor/\n");
+        SynthesisConfig.ScanConfig scan = new SynthesisConfig.ScanConfig();
+        scan.setExcludePatterns(java.util.List.of("worktrees/**", "docs/archive/**"));
+
+        java.util.Set<String> registered = new java.util.TreeSet<>();
+        try (WatchService real = FileSystems.getDefault().newWatchService()) {
+            new WatchCommand() {
+                @Override
+                void register(Path dir, WatchService ws) throws IOException {
+                    registered.add(tempDir.relativize(dir).toString().replace('\\', '/'));
+                    super.register(dir, ws);
+                }
+            }.registerDirectories(tempDir, real, scan);
+        }
+
+        assertEquals(java.util.Set.of("", "docs", "src", "src/deep"), registered);
+    }
+
+    @Test
+    void directoriesCreatedWhileWatchingFollowTheSameRule() throws IOException {
+        // No pom.xml or package.json here, so the smart defaults do not cover target or node_modules.
+        SynthesisConfig.ScanConfig scan = new SynthesisConfig.ScanConfig();
+        scan.setExcludePatterns(java.util.List.of("worktrees/**"));
+        var scanner = new io.exoreaction.synthesis.core.DirectoryScanner(tempDir, scan, false);
+        WatchCommand cmd = new WatchCommand();
+        try (WatchService ws = FileSystems.getDefault().newWatchService()) {
+            for (String d : new String[]{"worktrees", "target", "node_modules", "src"}) {
+                Path dir = Files.createDirectories(tempDir.resolve(d));
+                assertEquals(d.equals("src"), cmd.registerNewDirectory(dir, ws, scanner), d);
+            }
+        }
+    }
+
+    @Test
     void processChangesHandlesFileCreation() throws IOException {
         // Initialize workspace
         WorkspaceManager workspace = new WorkspaceManager(tempDir);

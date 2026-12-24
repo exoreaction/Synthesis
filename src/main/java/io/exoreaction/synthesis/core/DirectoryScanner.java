@@ -179,12 +179,15 @@ public class DirectoryScanner {
     }
 
     /**
-     * Checks whether a directory should be excluded from traversal.
+     * Checks whether a directory should be excluded from traversal: {@code .synthesisignore},
+     * {@code scan.excludePatterns} and the smart defaults. Public so that {@code watch} skips
+     * the same directories as {@code scan}.
      */
-    private boolean isExcludedDirectory(Path dir) {
-        if (dir.equals(workspaceRoot)) return false;
+    public boolean isExcludedDirectory(Path dir) {
+        Path absolute = dir.toAbsolutePath().normalize();
+        if (absolute.equals(workspaceRoot)) return false;
 
-        Path relative = workspaceRoot.relativize(dir);
+        Path relative = workspaceRoot.relativize(absolute);
 
         // .synthesisignore — compiled predicates (bare-name or glob, see compileIgnorePattern).
         if (synthesisIgnoreMatchers.stream().anyMatch(p -> p.test(relative))) return true;
